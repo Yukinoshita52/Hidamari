@@ -67,6 +67,7 @@ function moveBlock(state, blocks, source, boundary) {
     const leftBlock = precedingBlock(blocks, a), rightBlock = precedingBlock(blocks, b);
     if (leftBlock?.last !== a || rightBlock?.first !== b) return Text.empty;
     const merges = rightBlock.type === 'paragraph' && ['paragraph', 'listItem', 'blockquote', 'table'].includes(leftBlock.type)
+      || leftBlock.type === 'paragraph' && rightBlock.type === 'thematicBreak' && /^ {0,3}-{3,}[ \t]*$/.test(doc.line(b).text)
       || rightBlock.type === 'blockquote' && leftBlock.type === 'blockquote';
     return merges ? Text.of(['', '']) : Text.empty;
   }

@@ -50,7 +50,7 @@ function blockDrag(metadataCache, isMarkdown) {
       listen(this.win, 'pointerout', e => {
         if (this.drag && e.pointerId === this.drag.pointerId && !e.relatedTarget) this.clear();
       });
-      listen(view.dom, 'pointerleave', () => { if (!this.drag) this.clear(); });
+      listen(view.dom, 'pointerleave', e => { if (!this.drag && e.pointerType !== 'touch') this.clear(); });
       listen(this.grip, 'pointerdown', e => this.start(e));
       listen(this.win, 'pointerup', e => this.finish(e));
       listen(this.win, 'pointercancel', e => { if (e.pointerId === this.drag?.pointerId) this.clear(); });

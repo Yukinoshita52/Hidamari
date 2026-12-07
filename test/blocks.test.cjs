@@ -33,6 +33,15 @@ test('展开的标题只移动标题行，正文保持独立段落', () => {
   assert.equal(moved.selection.main.head, 0);
 });
 
+test('移走标题后保留正文与横线的分隔', () => {
+  const state = EditorState.create({ doc: '# A\n正文\n# B\n---' });
+  const blocks = indexBlocks({ sections: [
+    entry('heading', 1), entry('paragraph', 2), entry('heading', 3), entry('thematicBreak', 4)
+  ] });
+  const moved = state.update(moveBlock(state, blocks, blockAt(state, blocks, 3), 1)).state;
+  assert.equal(moved.doc.toString(), '# B\n# A\n正文\n\n---');
+});
+
 test('折叠章节下移时携带正文和嵌套折叠，保留末尾换行', () => {
   let state = EditorState.create({ doc: '# 甲\n## 子标题\n第一行\n第二行\n# 乙\n正文乙\n', extensions: [foldState] });
   const blocks = indexBlocks({ sections: [
