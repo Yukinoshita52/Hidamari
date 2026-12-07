@@ -6,11 +6,12 @@ const { indexBlocks, precedingBlock, blockAt, moveBlock, dispatchBlockMove } = r
 const gripWidth = 42;
 const numberGap = 6;
 const numberGutter = '.cm-gutters:not(.cm-gutters-after):has(> .cm-lineNumbers)';
+const blockContainer = '.cm-contentContainer:has(> .hidamari-block-controls)';
 const theme = EditorView.theme({
-  ['&.hidamari-block-controls ' + numberGutter + '::before']: {
+  [blockContainer + ' > ' + numberGutter + '::before']: {
     content: '""', flex: '0 0 ' + (gripWidth + numberGap) + 'px', order: -1
   },
-  '&.hidamari-block-controls .cm-contentContainer:not(:has(> .cm-gutters:not(.cm-gutters-after) > .cm-lineNumbers))::before': {
+  [blockContainer + ':not(:has(> .cm-gutters:not(.cm-gutters-after) > .cm-lineNumbers))::before']: {
     content: '""', flex: '0 0 ' + gripWidth + 'px', order: -1
   },
   '.hidamari-block-handle, .hidamari-drop': { position: 'absolute', zIndex: 5 },
@@ -30,8 +31,9 @@ const theme = EditorView.theme({
 });
 
 function blockDrag(metadataCache, isMarkdown) {
-  const editorClass = EditorView.editorAttributes.of(view => isMarkdown(view.state) ? { class: 'hidamari-block-controls' } : {});
-  return [theme, editorClass, ViewPlugin.fromClass(class {
+  const contentClass = EditorView.contentAttributes.of(view =>
+    isMarkdown(view.state) && !view.state.readOnly ? { class: 'hidamari-block-controls' } : {});
+  return [theme, contentClass, ViewPlugin.fromClass(class {
     constructor(view) {
       this.view = view;
       const document = view.dom.ownerDocument;
