@@ -1,7 +1,7 @@
 const { EditorView, ViewPlugin } = require('@codemirror/view');
 const { foldedRanges } = require('@codemirror/language');
 const { setIcon } = require('obsidian');
-const { indexBlocks, precedingBlock, blockAt, moveBlock } = require('./blocks');
+const { indexBlocks, precedingBlock, blockAt, moveBlock, dispatchBlockMove } = require('./blocks');
 
 const gripWidth = 18;
 const numberGap = 6;
@@ -157,7 +157,7 @@ function blockDrag(metadataCache, isMarkdown) {
         moveBlock(this.view.state, this.blocks, this.source, this.boundary);
       this.clear();
       if (spec) {
-        this.view.dispatch(spec);
+        dispatchBlockMove(this.view, spec);
         this.view.focus();
       }
     }

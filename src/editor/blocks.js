@@ -1,5 +1,5 @@
 const { Text } = require('@codemirror/state');
-const { foldedRanges, foldEffect } = require('@codemirror/language');
+const { foldedRanges, foldEffect, unfoldEffect } = require('@codemirror/language');
 
 function indexBlocks(metadata) {
   const blocks = [];
@@ -56,8 +56,16 @@ function moveBlock(state, blocks, source, boundary) {
   let next = down ? source.last + 1 : source.first - 1;
   const limit = down ? boundary - 1 : boundary;
   while (next !== limit && !doc.line(next).text.trim()) next += down ? 1 : -1;
+  if (!doc.line(next).text.trim()) return null;
+  const folds = foldedRanges(state);
+  if (!down) {
+    // 折叠章节末尾的空行随章节保留。
+    const end = doc.line(next).to;
+    folds.between(end, end, (a, b) => {
+      if (a <= end && b > end && b < from) next = Math.max(next, doc.lineAt(b).number);
+    });
+  }
   const adjacent = doc.line(next);
-  if (!adjacent.text.trim()) return null;
   const target = down ? doc.line(limit).to : doc.line(limit).from;
   const gap = down ? doc.slice(to, adjacent.from) : doc.slice(adjacent.to, from);
   const content = doc.slice(from, to);
@@ -72,8 +80,19 @@ function moveBlock(state, blocks, source, boundary) {
     return merges ? Text.of(['', '']) : Text.empty;
   }
   const before = padding(Math.min(source.first, middle.first) - 1, left.first);
-  const between = gap.lines === 2 ? padding(left.last, right.first).append(gap) : gap;
+  let between = gap.lines === 2 ? padding(left.last, right.first).append(gap) : gap;
   const after = padding(right.last, Math.max(source.last, middle.last) + 1);
+  const foldEnd = to === doc.length - 1 && doc.line(doc.lines).length === 0 ? doc.length : to;
+  const edge = down ? target : to;
+  const crossing = [];
+  if (down || foldEnd > to) {
+    for (let it = folds.iter(edge); it.value && it.from <= edge; it.next()) {
+      if (it.to > edge) crossing.push({ start: it.from, end: it.to });
+    }
+  }
+  // 空标题的折叠范围只有一个换行，另一个换行用于分隔两个标题。
+  const emptyFold = crossing.some(f => f.start === edge);
+  if (emptyFold && between.lines === 2) between = Text.of(['', '']).append(between);
   const changes = down ? [
     { from, to: adjacent.from, insert: before },
     { from: target, insert: between.append(content).append(after) }
@@ -83,14 +102,42 @@ function moveBlock(state, blocks, source, boundary) {
   ];
   const edits = state.changes(changes);
   const anchor = edits.mapPos(target, -1) + (down ? between.length : before.length);
-  const effects = [];
-  const foldEnd = source.last === doc.lines - 1 && doc.line(doc.lines).length === 0 ? doc.length : to;
-  foldedRanges(state).between(from, foldEnd, (a, b) => {
-    if (a >= from && a < to && b <= foldEnd) {
-      effects.push(foldEffect.of({ from: anchor + a - from, to: anchor + Math.min(b, to) - from }));
-    }
-  });
+  // 原生折叠可以覆盖文件末尾的换行。先清掉跨越编辑边界的默认映射，
+  // 避免折叠吞入新章节，或在移走章节后把最后一行留给相邻块。
+  const effects = crossing.map(({ start, end }) =>
+    unfoldEffect.of({ from: edits.mapPos(start, 1), to: edits.mapPos(end, -1) }));
+  const keepNewline = emptyFold ? 1 : 0;
+  if (down) {
+    for (const { start } of crossing) effects.push(foldEffect.of({
+      from: edits.mapPos(start, -1), to: edits.mapPos(target, -1) + keepNewline
+    }));
+  }
+  for (let it = folds.iter(from); it.value && it.from <= to; it.next()) {
+    if (it.from < from || it.to > foldEnd) continue;
+    const last = it.to > to ? to + keepNewline : it.to;
+    if (last > it.from) effects.push(foldEffect.of({
+      from: anchor + it.from - from, to: anchor + last - from
+    }));
+  }
   return { changes: edits, selection: { anchor }, effects, userEvent: 'move.block' };
 }
 
-module.exports = { indexBlocks, precedingBlock, blockAt, moveBlock };
+function dispatchBlockMove(view, spec) {
+  const tr = view.state.update(spec);
+  view.dispatch(tr);
+  if (!tr.docChanged || view.state.doc !== tr.newDoc) return;
+
+  // Obsidian 的编辑事务过滤器会额外展开编辑区间附近的折叠。
+  // 仅恢复原本折叠、且由过滤器额外打开的范围。
+  const key = ({ from, to }) => from + ':' + to;
+  const extra = new Set(tr.effects.filter(e => e.is(unfoldEffect)).map(e => key(e.value)));
+  for (const e of spec.effects) if (e.is(unfoldEffect)) extra.delete(key(e.value));
+  if (!extra.size) return;
+  const effects = [];
+  for (let it = foldedRanges(tr.startState).map(tr.changes).iter(); it.value; it.next()) {
+    if (extra.has(key(it))) effects.push(foldEffect.of({ from: it.from, to: it.to }));
+  }
+  if (effects.length) view.dispatch({ effects });
+}
+
+module.exports = { indexBlocks, precedingBlock, blockAt, moveBlock, dispatchBlockMove };
