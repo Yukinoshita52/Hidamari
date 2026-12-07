@@ -3,10 +3,16 @@ const { foldedRanges } = require('@codemirror/language');
 const { setIcon } = require('obsidian');
 const { indexBlocks, precedingBlock, blockAt, moveBlock } = require('./blocks');
 
+const gripWidth = 18;
+const numberGap = 6;
+const numberGutter = '.cm-gutters:not(.cm-gutters-after):has(> .cm-lineNumbers)';
 const theme = EditorView.baseTheme({
+  ['&.hidamari-block-editor ' + numberGutter + '::before']: {
+    content: '""', flex: '0 0 ' + (gripWidth + numberGap) + 'px', order: -1
+  },
   '.hidamari-grip, .hidamari-drop': { position: 'absolute', zIndex: 5 },
   '.hidamari-grip': {
-    width: '18px', height: '22px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
+    width: gripWidth + 'px', height: '22px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
     color: 'var(--text-muted)', transform: 'translateY(-50%)'
   },
   '.hidamari-grip:not([hidden])': { display: 'grid', placeItems: 'center' },
@@ -17,7 +23,8 @@ const theme = EditorView.baseTheme({
 });
 
 function blockDrag(metadataCache, isMarkdown) {
-  return [theme, ViewPlugin.fromClass(class {
+  const editorClass = EditorView.editorAttributes.of(view => isMarkdown(view.state) ? { class: 'hidamari-block-editor' } : {});
+  return [theme, editorClass, ViewPlugin.fromClass(class {
     constructor(view) {
       this.view = view;
       const document = view.dom.ownerDocument;
@@ -87,16 +94,18 @@ function blockDrag(metadataCache, isMarkdown) {
     hover() {
       const { x, y } = this.point, view = this.view;
       const content = view.contentDOM.getBoundingClientRect(), frame = view.dom.getBoundingClientRect();
+      const gutter = view.contentDOM.parentElement.querySelector(':scope > ' + numberGutter)?.getBoundingClientRect();
+      const gripLeft = gutter?.width ? gutter.left : Math.max(frame.left, content.left - 39);
       const { line, block } = this.hit(y);
       const row = view.lineBlockAt(line.from);
       const top = view.documentTop + row.top;
       this.source = block;
-      this.grip.hidden = !block || x < content.left - 52 || x > content.right || y < top || y > top + row.height;
+      this.grip.hidden = !block || x < gripLeft - 6 || x > content.right || y < top || y > top + row.height;
       if (this.grip.hidden) return;
       const prefix = line.text.match(/^ {0,3}#{1,6}[ \t]+/);
       const text = view.coordsAtPos(line.from + (prefix?.[0].length ?? 0));
       const center = text ? (text.top + text.bottom) / 2 : top + Math.min(row.height, view.defaultLineHeight) / 2;
-      this.grip.style.left = Math.max(0, content.left - frame.left - 39) + 'px';
+      this.grip.style.left = (gripLeft - frame.left) + 'px';
       this.grip.style.top = (center - frame.top) + 'px';
     }
 
