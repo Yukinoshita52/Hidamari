@@ -1,16 +1,16 @@
 const { EditorView, ViewPlugin } = require('@codemirror/view');
 const { foldedRanges } = require('@codemirror/language');
+const { setIcon } = require('obsidian');
 const { indexBlocks, precedingBlock, blockAt, moveBlock } = require('./blocks');
 
 const theme = EditorView.baseTheme({
   '.hidamari-grip, .hidamari-drop': { position: 'absolute', zIndex: 5 },
   '.hidamari-grip': {
-    width: '16px', height: '22px', borderRadius: '4px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
-    color: 'var(--text-muted)', backgroundColor: 'var(--background-primary)',
-    backgroundImage: 'radial-gradient(circle, currentColor 1.3px, transparent 1.5px)',
-    backgroundSize: '5px 5px', backgroundPosition: '3px 3px',
-    border: '3px solid var(--background-primary)', boxSizing: 'border-box'
+    width: '18px', height: '22px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
+    color: 'var(--text-muted)', transform: 'translateY(-50%)'
   },
+  '.hidamari-grip:not([hidden])': { display: 'grid', placeItems: 'center' },
+  '.hidamari-grip svg': { width: '16px', height: '16px', pointerEvents: 'none' },
   '.hidamari-grip:hover': { color: 'var(--text-normal)' },
   '.hidamari-grip:active': { cursor: 'grabbing' },
   '.hidamari-drop': { height: '2px', background: 'var(--interactive-accent)', pointerEvents: 'none' }
@@ -27,6 +27,7 @@ function blockDrag(metadataCache, isMarkdown) {
       this.grip = document.createElement('div');
       this.grip.className = 'hidamari-grip';
       this.grip.title = '拖动这个块';
+      setIcon(this.grip, 'grip-vertical');
       this.marker = document.createElement('div');
       this.marker.className = 'hidamari-drop';
       view.dom.append(this.grip, this.marker);
@@ -92,8 +93,11 @@ function blockDrag(metadataCache, isMarkdown) {
       this.source = block;
       this.grip.hidden = !block || x < content.left - 52 || x > content.right || y < top || y > top + row.height;
       if (this.grip.hidden) return;
-      this.grip.style.left = Math.max(0, content.left - frame.left - 42) + 'px';
-      this.grip.style.top = (top - frame.top + Math.min(8, Math.max(0, (row.height - 22) / 2))) + 'px';
+      const prefix = line.text.match(/^ {0,3}#{1,6}[ \t]+/);
+      const text = view.coordsAtPos(line.from + (prefix?.[0].length ?? 0));
+      const center = text ? (text.top + text.bottom) / 2 : top + Math.min(row.height, view.defaultLineHeight) / 2;
+      this.grip.style.left = Math.max(0, content.left - frame.left - 39) + 'px';
+      this.grip.style.top = (center - frame.top) + 'px';
     }
 
     start(e) {
