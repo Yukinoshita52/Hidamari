@@ -3,27 +3,34 @@ const { foldedRanges } = require('@codemirror/language');
 const { setIcon } = require('obsidian');
 const { indexBlocks, precedingBlock, blockAt, moveBlock, dispatchBlockMove } = require('./blocks');
 
-const gripWidth = 18;
+const gripWidth = 42;
 const numberGap = 6;
 const numberGutter = '.cm-gutters:not(.cm-gutters-after):has(> .cm-lineNumbers)';
-const theme = EditorView.baseTheme({
-  ['&.hidamari-block-editor ' + numberGutter + '::before']: {
+const theme = EditorView.theme({
+  ['&.hidamari-block-controls ' + numberGutter + '::before']: {
     content: '""', flex: '0 0 ' + (gripWidth + numberGap) + 'px', order: -1
   },
-  '.hidamari-grip, .hidamari-drop': { position: 'absolute', zIndex: 5 },
-  '.hidamari-grip': {
-    width: gripWidth + 'px', height: '22px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
-    color: 'var(--text-muted)', transform: 'translateY(-50%)'
+  '&.hidamari-block-controls .cm-contentContainer:not(:has(> .cm-gutters:not(.cm-gutters-after) > .cm-lineNumbers))::before': {
+    content: '""', flex: '0 0 ' + gripWidth + 'px', order: -1
   },
-  '.hidamari-grip:not([hidden])': { display: 'grid', placeItems: 'center' },
-  '.hidamari-grip svg': { width: '16px', height: '16px', pointerEvents: 'none' },
-  '.hidamari-grip:hover': { color: 'var(--text-normal)' },
-  '.hidamari-grip:active': { cursor: 'grabbing' },
+  '.hidamari-block-handle, .hidamari-drop': { position: 'absolute', zIndex: 5 },
+  '.hidamari-block-handle': {
+    width: gripWidth + 'px', height: '26px', boxSizing: 'border-box', borderRadius: '6px',
+    border: '1px solid color-mix(in srgb, var(--text-normal) 18%, transparent)',
+    backgroundColor: 'color-mix(in srgb, var(--background-primary) 90%, var(--text-normal))',
+    color: 'var(--text-muted)', transform: 'translateY(-50%)', cursor: 'grab', touchAction: 'none', userSelect: 'none'
+  },
+  '.hidamari-block-handle:not([hidden])': { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' },
+  '.hidamari-block-handle > *': { display: 'flex', pointerEvents: 'none' },
+  '.hidamari-block-handle-mark svg': { width: '14px', height: '14px', strokeWidth: '2', color: 'var(--color-green)' },
+  '.hidamari-block-handle-dots svg': { width: '13px', height: '14px', opacity: '0.8' },
+  '.hidamari-block-handle:hover': { borderColor: 'color-mix(in srgb, var(--text-normal) 32%, transparent)', color: 'var(--text-normal)' },
+  '.hidamari-block-handle:active': { cursor: 'grabbing' },
   '.hidamari-drop': { height: '2px', background: 'var(--interactive-accent)', pointerEvents: 'none' }
 });
 
 function blockDrag(metadataCache, isMarkdown) {
-  const editorClass = EditorView.editorAttributes.of(view => isMarkdown(view.state) ? { class: 'hidamari-block-editor' } : {});
+  const editorClass = EditorView.editorAttributes.of(view => isMarkdown(view.state) ? { class: 'hidamari-block-controls' } : {});
   return [theme, editorClass, ViewPlugin.fromClass(class {
     constructor(view) {
       this.view = view;
@@ -32,9 +39,12 @@ function blockDrag(metadataCache, isMarkdown) {
       this.events = new this.win.AbortController();
       const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: this.events.signal });
       this.grip = document.createElement('div');
-      this.grip.className = 'hidamari-grip';
+      this.grip.className = 'hidamari-block-handle';
       this.grip.title = '拖动这个块';
-      setIcon(this.grip, 'grip-vertical');
+      const mark = this.grip.createSpan({ cls: 'hidamari-block-handle-mark' });
+      const dots = this.grip.createSpan({ cls: 'hidamari-block-handle-dots' });
+      setIcon(mark, 'square-pen');
+      setIcon(dots, 'grip-vertical');
       this.marker = document.createElement('div');
       this.marker.className = 'hidamari-drop';
       view.dom.append(this.grip, this.marker);
@@ -95,7 +105,7 @@ function blockDrag(metadataCache, isMarkdown) {
       const { x, y } = this.point, view = this.view;
       const content = view.contentDOM.getBoundingClientRect(), frame = view.dom.getBoundingClientRect();
       const gutter = view.contentDOM.parentElement.querySelector(':scope > ' + numberGutter)?.getBoundingClientRect();
-      const gripLeft = gutter?.width ? gutter.left : Math.max(frame.left, content.left - 39);
+      const gripLeft = gutter?.width ? gutter.left : Math.max(frame.left, content.left - gripWidth - 24);
       const { line, block } = this.hit(y);
       const row = view.lineBlockAt(line.from);
       const top = view.documentTop + row.top;
