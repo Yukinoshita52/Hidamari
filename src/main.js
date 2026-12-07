@@ -1,4 +1,5 @@
 const { Plugin, PluginSettingTab, Setting, Notice, editorInfoField } = require('obsidian');
+const { blockDrag } = require('./editor/block-drag');
 const { registerCursorHistory } = require('./editor/cursor-history');
 const { todoExtension } = require('./editor/todo');
 const { quoteExtension } = require('./editor/quote');
@@ -49,7 +50,8 @@ module.exports = class SnowPlugin extends Plugin {
     this.config = { repo: '', client: '', auto: true, ...await this.loadData() };
     this.addSettingTab(new Preferences(this.app, this));
     const isMarkdown = state => state.field(editorInfoField, false)?.file?.extension === 'md';
-    this.registerEditorExtension([todoExtension(isMarkdown), quoteExtension(isMarkdown), mixedSpacing(isMarkdown)]);
+    this.registerEditorExtension([todoExtension(isMarkdown), quoteExtension(isMarkdown), mixedSpacing(isMarkdown),
+      blockDrag(this.app.metadataCache, isMarkdown)]);
     registerCursorHistory(this);
     this.registerInterval(window.setInterval(() => {
       if (this.config.auto && this.session && this.config.repo && !this.busy && !document.hidden) this.synchronize();

@@ -1,0 +1,175 @@
+const { EditorView, ViewPlugin } = require('@codemirror/view');
+const { foldedRanges } = require('@codemirror/language');
+const { indexBlocks, precedingBlock, blockAt, moveBlock } = require('./blocks');
+
+const theme = EditorView.baseTheme({
+  '.hidamari-grip, .hidamari-drop': { position: 'absolute', zIndex: 5 },
+  '.hidamari-grip': {
+    width: '16px', height: '22px', borderRadius: '4px', cursor: 'grab', touchAction: 'none', userSelect: 'none',
+    color: 'var(--text-muted)', backgroundColor: 'var(--background-primary)',
+    backgroundImage: 'radial-gradient(circle, currentColor 1.3px, transparent 1.5px)',
+    backgroundSize: '5px 5px', backgroundPosition: '3px 3px',
+    border: '3px solid var(--background-primary)', boxSizing: 'border-box'
+  },
+  '.hidamari-grip:hover': { color: 'var(--text-normal)' },
+  '.hidamari-grip:active': { cursor: 'grabbing' },
+  '.hidamari-drop': { height: '2px', background: 'var(--interactive-accent)', pointerEvents: 'none' }
+});
+
+function blockDrag(metadataCache, isMarkdown) {
+  return [theme, ViewPlugin.fromClass(class {
+    constructor(view) {
+      this.view = view;
+      const document = view.dom.ownerDocument;
+      this.win = document.defaultView;
+      this.events = new this.win.AbortController();
+      const listen = (el, type, fn) => el.addEventListener(type, fn, { signal: this.events.signal });
+      this.grip = document.createElement('div');
+      this.grip.className = 'hidamari-grip';
+      this.grip.title = '拖动这个块';
+      this.marker = document.createElement('div');
+      this.marker.className = 'hidamari-drop';
+      view.dom.append(this.grip, this.marker);
+      this.clear();
+
+      listen(view.dom, 'pointermove', e => { if (!this.drag) this.pointerMove(e); });
+      listen(this.win, 'pointermove', e => {
+        if (!this.drag || e.pointerId !== this.drag.pointerId) return;
+        if (!e.buttons) { this.clear(); return; }
+        this.point = { x: e.clientX, y: e.clientY };
+        this.showTarget();
+      });
+      listen(this.win, 'pointerout', e => {
+        if (this.drag && e.pointerId === this.drag.pointerId && !e.relatedTarget) this.clear();
+      });
+      listen(view.dom, 'pointerleave', () => { if (!this.drag) this.clear(); });
+      listen(this.grip, 'pointerdown', e => this.start(e));
+      listen(this.win, 'pointerup', e => this.finish(e));
+      listen(this.win, 'pointercancel', e => { if (e.pointerId === this.drag?.pointerId) this.clear(); });
+      listen(this.win, 'blur', () => this.clear());
+      listen(this.win, 'keydown', e => { if (e.key === 'Escape' && this.drag) this.clear(); });
+      listen(view.scrollDOM, 'scroll', () => {
+        if (!this.drag && this.point && this.blocks && this.indexDoc === view.state.doc) this.hover();
+      });
+      listen(view.dom, 'pointerup', e => {
+        if (e.pointerType === 'touch' && !this.drag && view.contentDOM.contains(e.target)) this.pointerMove(e);
+      });
+    }
+
+    async loadBlocks(doc) {
+      this.indexDoc = doc;
+      this.blocks = null;
+      const metadata = await metadataCache.computeMetadataAsync(new TextEncoder().encode(doc.toString()).buffer);
+      if (this.indexDoc !== doc || this.view.state.doc !== doc) return;
+      if (metadata) {
+        this.blocks = indexBlocks(metadata);
+        if (this.point) this.hover();
+      } else this.indexDoc = null;
+    }
+
+    pointerMove(e) {
+      if (!e.isPrimary) return;
+      this.point = { x: e.clientX, y: e.clientY };
+      if (e.buttons || e.target === this.grip) return;
+      if (!isMarkdown(this.view.state) || this.view.state.readOnly) { this.clear(); return; }
+      const doc = this.view.state.doc;
+      if (this.indexDoc !== doc) this.loadBlocks(doc).catch(() => { if (this.indexDoc === doc) this.indexDoc = null; });
+      else if (this.blocks) this.hover();
+    }
+
+    hit(y) {
+      const view = this.view;
+      const line = view.state.doc.lineAt(view.lineBlockAtHeight(y - view.documentTop).from);
+      return { line, block: blockAt(view.state, this.blocks, line.number) };
+    }
+
+    hover() {
+      const { x, y } = this.point, view = this.view;
+      const content = view.contentDOM.getBoundingClientRect(), frame = view.dom.getBoundingClientRect();
+      const { line, block } = this.hit(y);
+      const row = view.lineBlockAt(line.from);
+      const top = view.documentTop + row.top;
+      this.source = block;
+      this.grip.hidden = !block || x < content.left - 52 || x > content.right || y < top || y > top + row.height;
+      if (this.grip.hidden) return;
+      this.grip.style.left = Math.max(0, content.left - frame.left - 42) + 'px';
+      this.grip.style.top = (top - frame.top + Math.min(8, Math.max(0, (row.height - 22) / 2))) + 'px';
+    }
+
+    start(e) {
+      if (!e.isPrimary || !this.source || this.grip.hidden || e.button !== 0 || this.view.state.readOnly) return;
+      e.preventDefault();
+      this.drag = { pointerId: e.pointerId };
+      this.point = { x: e.clientX, y: e.clientY };
+      const scroll = () => {
+        if (!this.drag) return;
+        const el = this.view.scrollDOM, rect = el.getBoundingClientRect();
+        const y = this.point.y;
+        if (y < rect.top + 32 || y > rect.bottom - 32) {
+          el.scrollTop += y < rect.top + 32 ? -12 : 12;
+          this.showTarget();
+        }
+        this.frame = this.win.requestAnimationFrame(scroll);
+      };
+      this.frame = this.win.requestAnimationFrame(scroll);
+    }
+
+    showTarget() {
+      const { x, y } = this.point, view = this.view;
+      const frame = view.dom.getBoundingClientRect(), content = view.contentDOM.getBoundingClientRect();
+      this.marker.hidden = true;
+      this.boundary = null;
+      if (x < frame.left || x > frame.right || y < frame.top || y > frame.bottom) return;
+      const { line, block } = this.hit(y);
+      const previous = block || precedingBlock(this.blocks, line.number);
+      if (!block && (!previous || previous.type === 'yaml' || line.text.trim())) return;
+      const { first, last } = previous;
+      const top = view.documentTop + view.lineBlockAt(view.state.doc.line(first).from).top;
+      const bottom = view.documentTop + view.lineBlockAt(view.state.doc.line(last).to).bottom;
+      const after = !block || y >= (top + bottom) / 2;
+      const boundary = after ? last + 1 : first;
+      if (boundary >= this.source.first && boundary <= this.source.last + 1) return;
+      this.boundary = boundary;
+      this.marker.style.left = (content.left - frame.left) + 'px';
+      this.marker.style.width = content.width + 'px';
+      this.marker.style.top = ((after ? bottom : top) - frame.top - 1) + 'px';
+      this.marker.hidden = false;
+    }
+
+    finish(e) {
+      if (!this.drag || e.pointerId !== this.drag.pointerId) return;
+      this.point = { x: e.clientX, y: e.clientY };
+      this.showTarget();
+      const spec = this.boundary != null && !this.view.state.readOnly &&
+        moveBlock(this.view.state, this.blocks, this.source, this.boundary);
+      this.clear();
+      if (spec) {
+        this.view.dispatch(spec);
+        this.view.focus();
+      }
+    }
+
+    update(update) {
+      if (update.docChanged) {
+        this.indexDoc = this.blocks = null;
+        this.clear();
+      } else if (foldedRanges(update.state) !== foldedRanges(update.startState)) this.clear();
+    }
+
+    clear() {
+      this.drag = this.source = this.point = this.boundary = null;
+      this.grip.hidden = this.marker.hidden = true;
+      this.win.cancelAnimationFrame(this.frame);
+    }
+
+    destroy() {
+      this.indexDoc = null;
+      this.clear();
+      this.events.abort();
+      this.grip.remove();
+      this.marker.remove();
+    }
+  })];
+}
+
+module.exports = { blockDrag };
