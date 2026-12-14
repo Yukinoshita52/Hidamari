@@ -1,9 +1,9 @@
 {
   "id": "yuki-workbench",
   "name": "Hidamari",
-  "version": "0.1.6",
+  "version": "0.2.0",
   "minAppVersion": "1.7.2",
-  "description": "Create Markdown checkboxes as you type and optionally sync notes between devices through your own private GitHub repository.",
+  "description": "Create checkboxes, format quotes and mixed Chinese-English text, drag Markdown blocks, and navigate cursor history.",
   "author": "Yukinoshita52",
   "isDesktopOnly": false
 }
