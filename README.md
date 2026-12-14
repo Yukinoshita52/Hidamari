@@ -1,31 +1,28 @@
 # Hidamari
 
-Hidamari helps you turn a line in an Obsidian note into a task without leaving the keyboard. You can also sync Markdown notes between devices through a private GitHub repository that you own.
-
 [简体中文](README.zh-CN.md)
 
-## Create a task
+Hidamari is an offline Markdown editing plugin for Obsidian. It helps you create tasks and quotes, space Chinese and English text, rearrange blocks, and return to earlier cursor positions across notes.
 
-Install **Hidamari** from [Obsidian Community](https://community.obsidian.md/plugins/yuki-workbench) and enable it under **Settings → Community plugins**.
+**Upgrading from 0.1.x?** Version 0.2.0 removed GitHub sign-in and note sync. Hidamari no longer uploads or downloads notes. Upgrading leaves your local notes and existing GitHub snapshots in place. If you used sync, check each device for edits you still need.
 
-On a new line, type `[]` or `【】` and press Space. Hidamari expands the brackets to `- [ ] ` and leaves the cursor ready for the task text. To turn the task back into plain text, place the cursor immediately after the checkbox and its trailing space, then press Backspace. The text stays on the same line. Task editing works offline.
+## Install or update
 
-## Optional GitHub sync
+1. Download `main.js` and `manifest.json` from the [latest release](https://github.com/Yukinoshita52/Hidamari/releases/latest). Hidamari requires Obsidian 1.7.2 or later.
+2. Place both files in `.obsidian/plugins/yuki-workbench/` inside your vault. The plugin ID is unchanged, so you can replace the two files in an existing installation.
+3. Enable **Hidamari** under **Settings → Community plugins**. If it is already enabled, turn it off and back on to load the update.
 
-1. Create a private repository under your personal GitHub account. Initialize it with a README so it has a default branch.
-2. In **GitHub Settings → Developer settings → OAuth Apps**, create an OAuth app and enable **Device Flow**. You can use your GitHub profile for the homepage and `http://localhost` for the callback URL. Copy the app’s public **Client ID**.
-3. On each device, open **Settings → Hidamari**, enter the same Client ID and repository name, and select **登录 GitHub** (sign in). Enter the device code on GitHub. The token stays in memory for the current session.
-4. To include regular vault notes and daily notes, enable **同步全库 Markdown** (sync all Markdown) on each device. Run **Hidamari: 立即同步** (sync now) on the device that already has your notes, then on the other device. Automatic sync runs every five minutes while Obsidian is in the foreground and you are signed in.
+## Edit a Markdown note
 
-With whole-vault sync turned off, Hidamari syncs only Markdown files directly inside the legacy folders `雪间手帐/日记/`, `雪间手帐/笔记/`, and `雪间手帐/待办/`. Whole-vault sync includes Markdown in subfolders and skips hidden directories, vault configuration, and attachments. If both devices edit the same note, the remote version keeps its name and the local edit is saved alongside it as a separate copy. Deleting a synced note on one device moves the unchanged copy on the other device to the vault trash at the next sync. If the other copy was edited, Hidamari keeps the edit.
-
-## What is sent to GitHub?
-
-When you enable sync, Hidamari uses `github.com` for authorization and `api.github.com` to check your account and read or write a snapshot in the private repository you selected. The snapshot contains the paths and full text of the notes in scope. GitHub’s device authorization asks for the `repo` scope, which grants access to private repositories available to your account. Each snapshot is limited to 950,000 UTF-8 bytes.
+- **Create a task.** At the start of a line, type `[]`, `【】`, `- []` or `-【】` and press Space. Hidamari inserts `- [ ] `. To start a task below a paragraph, leave a space after the paragraph and use the same shortcut.
+- **Start a quote.** Type `>` or `》` at the start of a line and press Space. Press Backspace immediately after a quote or task marker and its trailing space to remove the marker while keeping the text.
+- **Space Chinese and English text.** As you type, Hidamari adds spaces between Chinese characters and English letters. For example, `现在AI发展` becomes `现在 AI 发展`. Pasted text stays unchanged.
+- **Move a block.** Drag the handle to the left of a paragraph, list item or heading. Fold a heading first to move the whole section. Dragging an expanded heading moves only the heading line.
+- **Return to an earlier edit.** In the command palette, use `光标后退` (back) or `光标前进` (forward) to navigate across notes. On macOS, the default shortcuts are `⌘⌥←` and `⌘⌥→`.
 
 ## Build locally
 
-With Node.js 22 or later, run:
+Run these commands in the project directory with Node.js 22 or later.
 
 ```sh
 npm ci
@@ -33,7 +30,7 @@ npm test
 npm run build
 ```
 
-For manual installation, copy `dist/main.js` and `dist/manifest.json` into `.obsidian/plugins/yuki-workbench/` inside your vault. You can also download both files from the [GitHub releases](https://github.com/Yukinoshita52/Hidamari/releases).
+The build produces `dist/main.js` and `dist/manifest.json`. Install them together using the steps above.
 
 ## License
 
