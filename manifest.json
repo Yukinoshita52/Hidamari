@@ -1,7 +1,7 @@
 {
   "id": "yuki-workbench",
   "name": "Hidamari",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "minAppVersion": "1.7.2",
   "description": "Create checkboxes, format quotes and mixed Chinese-English text, drag Markdown blocks, and navigate cursor history.",
   "author": "Yukinoshita52",

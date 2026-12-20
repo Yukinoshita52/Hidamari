@@ -12,6 +12,8 @@ Search for [Hidamari](https://community.obsidian.md/plugins/yuki-workbench) in *
 
 ## Edit a Markdown note
 
+In **Settings → Hidamari**, turn tasks, quotes, spacing, dragging and cursor history on or off independently. All five start enabled. Changes apply immediately. Turning off cursor history clears its entries.
+
 - **Create a task.** At the start of a line, type `[]`, `【】`, `- []` or `-【】` and press Space. Hidamari inserts `- [ ] `. To start a task below a paragraph, leave a space after the paragraph and use the same shortcut.
 - **Start a quote.** Type `>` or `》` at the start of a line and press Space. Press Backspace immediately after a quote or task marker and its trailing space to remove the marker while keeping the text.
 - **Space Chinese and English text.** As you type, Hidamari adds spaces between Chinese characters and English letters. For example, `现在AI发展` becomes `现在 AI 发展`. Pasted text stays unchanged.

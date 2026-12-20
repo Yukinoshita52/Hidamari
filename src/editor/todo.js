@@ -3,12 +3,13 @@ const { EditorView, keymap } = require('@codemirror/view');
 const { removeQuoteMarker } = require('./quote');
 const { isLiteral } = require('./markdown');
 
-function removeBlockMarker(view, isMarkdown) {
+function removeBlockMarker(view, isMarkdown, todo, quote) {
   const { state } = view;
   const { main, ranges } = state.selection;
   if (view.composing || state.readOnly || ranges.length !== 1 || !main.empty || !isMarkdown(state)) return false;
   const line = state.doc.lineAt(main.head);
-  if (removeQuoteMarker(view, line, main.head)) return true;
+  if (quote && removeQuoteMarker(view, line, main.head)) return true;
+  if (!todo) return false;
   const match = /^([ \t]*(?:>[ \t]*)*)(?:(?:[-+*]|\d+[.)]) \[[ xX]\] |[-+*][ \t]+|(\d{1,9}[.)])(?:[ \t]+|$))/.exec(line.text);
   if (!match) return false;
   const from = line.from + match[1].length;
@@ -23,7 +24,7 @@ function removeBlockMarker(view, isMarkdown) {
 }
 
 // 在同一笔输入事务内展开，让原生撤销、光标和 Markdown 保存沿用编辑器行为。
-function todoExtension(isMarkdown) {
+function todoExtension(isMarkdown, todo = true, quote = true) {
   const expand = EditorState.transactionFilter.of(tr => {
     if (!tr.docChanged || !tr.isUserEvent('input.type') || tr.changes.empty ||
         tr.newSelection.ranges.length !== 1 || !tr.newSelection.main.empty || !isMarkdown(tr.startState)) return tr;
@@ -55,9 +56,9 @@ function todoExtension(isMarkdown) {
     } else return tr;
     return [tr, { sequential: true, changes: { from, to: cursor, insert }, selection: { anchor: from + insert.length } }];
   });
-  const backspace = view => removeBlockMarker(view, isMarkdown);
+  const backspace = view => removeBlockMarker(view, isMarkdown, todo, quote);
   return [
-    expand,
+    todo ? expand : [],
     Prec.highest(keymap.of([{ key: 'Backspace', run: backspace }])),
     Prec.highest(EditorView.domEventHandlers({
       beforeinput(event, view) {

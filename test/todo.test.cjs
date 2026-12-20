@@ -35,8 +35,8 @@ test('旧指令、普通正文、粘贴和非 Markdown 输入保留原文', () =
   assert.equal(enter('', '[] ', { markdown: false })[0], '[] ');
 });
 
-function backspace(doc, selection) {
-  let state = EditorState.create({ doc, selection, extensions: [todoExtension(() => true)] });
+function backspace(doc, selection, ...flags) {
+  let state = EditorState.create({ doc, selection, extensions: [todoExtension(() => true, ...flags)] });
   const binding = state.facet(keymap).flat().find(b => b.key === 'Backspace');
   const handled = binding.run({ state, dispatch(spec) { state = state.update(spec).state; } });
   return [handled, state.doc.toString(), state.selection.main.head];
@@ -144,4 +144,11 @@ test('多行半角引用可以分别确认和退格', () => {
   const binding = state.facet(keymap).flat().find(b => b.key === 'Backspace');
   assert.equal(binding.run({ state, dispatch(spec) { state = state.update(spec).state; } }), true);
   assert.equal(state.sliceDoc(), '> \n');
+});
+
+test('待办和引用的退格行为分别跟随开关', () => {
+  assert.equal(backspace('> x', { anchor: 2 }, true, false)[0], false);
+  assert.equal(backspace('> x', { anchor: 2 }, false, true)[1], 'x');
+  assert.equal(backspace('- [ ] x', { anchor: 6 }, false, true)[0], false);
+  assert.equal(backspace('- [ ] x', { anchor: 6 }, true, false)[1], 'x');
 });

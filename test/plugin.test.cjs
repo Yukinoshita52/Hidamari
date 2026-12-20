@@ -4,7 +4,7 @@ const { runInNewContext } = require('node:vm');
 const { buildSync } = require('esbuild');
 const { EditorState, StateField } = require('@codemirror/state');
 
-test('插件只注册编辑扩展和光标命令，不读取同步配置或启动网络任务', async () => {
+test('编辑设置独立生效、持久化且不启动网络任务', async () => {
   const modules = ['obsidian', '@codemirror/state', '@codemirror/view', '@codemirror/language'];
   const { outputFiles } = buildSync({
     entryPoints: ['src/main.js'], bundle: true, format: 'cjs', platform: 'browser',
@@ -13,17 +13,21 @@ test('插件只注册编辑扩展和光标命令，不读取同步配置或启�
   const code = outputFiles[0].text;
   assert.doesNotMatch(code, /github\.com|yuki-workbench-v[12]|requestUrl|\bfetch\s*\(|\bsetInterval\s*\(/i);
 
-  const commands = [], extensions = [], cleanup = [];
+  const commands = [], extensions = [], cleanup = [], tabs = [];
+  let saved = null, refreshes = 0, fail = false;
   class Plugin {
     app = {
-      workspace: { onLayoutReady() {}, on() {} },
+      workspace: { updateOptions() { refreshes++; }, onLayoutReady() {}, on() {} },
       vault: { on() {} },
       metadataCache: {}
     };
+    addSettingTab(t) { tabs.push(t); }
+    async loadData() { return saved; }
+    async saveData(data) { if (fail) throw Error('disk'); saved = structuredClone(data); }
     register(fn) { cleanup.push(fn); }
     registerEvent() {}
     registerEditorExtension(extension) { extensions.push(extension); }
-    addCommand(command) { commands.push(command.id); }
+    addCommand(command) { commands.push(command); }
   }
   const editorInfoField = StateField.define({ create: () => null, update: value => value });
   const entry = { exports: {} };
@@ -31,12 +35,12 @@ test('插件只注册编辑扩展和光标命令，不读取同步配置或启�
     module: entry,
     require(id) {
       assert.ok(modules.includes(id));
-      return id === 'obsidian' ? { Plugin, editorInfoField, Platform: { isMacOS: true } } : require(id);
+      return id === 'obsidian' ? { Plugin, PluginSettingTab: class {}, Notice: class {}, editorInfoField, Platform: { isMacOS: true } } : require(id);
     }
   });
   const plugin = new entry.exports();
   await plugin.onload();
-  assert.deepEqual(commands.sort(), ['cursor-back', 'cursor-forward']);
+  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward']);
   assert.equal(typeof plugin.synchronize, 'undefined');
 
   for (const [extension, expected] of [['md', '- [ ] '], ['txt', '[] ']]) {
@@ -45,5 +49,42 @@ test('插件只注册编辑扩展和光标命令，不读取同步配置或启�
     const tr = state.update({ changes: { from: 2, insert: ' ' }, selection: { anchor: 3 }, userEvent: 'input.type' });
     assert.equal(tr.state.doc.toString(), expected);
   }
+  assert.equal(tabs.length, 1);
+  const rows = tabs[0].getSettingDefinitions();
+  assert.equal(rows.length, 5);
+  const toggles = [];
+  for (const row of rows) row.render({ addToggle(fn) {
+    const toggle = {
+      setValue(value) { this.value = value; return this; },
+      setDisabled() { return this; },
+      onChange(change) { this.change = change; return this; }
+    };
+    fn(toggle); toggles.push(toggle);
+  } });
+  assert.ok(toggles.every(t => t.value));
+  const typeSpace = doc => {
+    const info = editorInfoField.init(() => ({ file: { extension: 'md' } }));
+    const state = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [info, extensions] });
+    return state.update({ changes: { from: doc.length, insert: ' ' }, selection: { anchor: doc.length + 1 }, userEvent: 'input.type' }).state.doc.toString();
+  };
+  await toggles[0].change(false);
+  assert.equal(typeSpace('[]'), '[] ');
+  assert.equal(typeSpace('》'), '> ');
+  await toggles[1].change(false);
+  assert.equal(typeSpace('》'), '》 ');
+  await toggles[0].change(true);
+  assert.equal(typeSpace('[]'), '- [ ] ');
+  assert.equal(typeSpace('》'), '》 ');
+  assert.equal(refreshes, 3);
+  await Promise.all(toggles.slice(2).map(t => t.change(false)));
+  assert.equal(commands[0].checkCallback(true), false);
+  assert.deepEqual(saved.editor, { todo: true, quote: false, spacing: false, drag: false, history: false });
+  fail = true;
+  await toggles[0].change(false);
+  assert.equal(typeSpace('[]'), '- [ ] ');
+  assert.equal(toggles[0].value, true);
   for (const fn of cleanup) fn();
+  const other = new entry.exports();
+  await other.onload();
+  assert.deepEqual({ ...other.preferences }, saved.editor);
 });
