@@ -8,9 +8,7 @@ Hidamari 是一款可离线使用的 Obsidian Markdown 编辑插件。你可以�
 
 ## 安装与升级
 
-1. 从[最新发布页](https://github.com/Yukinoshita52/Hidamari/releases/latest)下载 `main.js` 和 `manifest.json`。Hidamari 需要 Obsidian 1.7.2 或更高版本。
-2. 将两个文件放入笔记库的 `.obsidian/plugins/yuki-workbench/`。插件 ID 保持不变，升级时直接替换原目录中的这两个文件即可。
-3. 在「设置 → 第三方插件」中启用 **Hidamari**。如果已启用，关闭后再开启即可加载新版。
+在 Obsidian「设置 → 第三方插件 → 浏览」搜索 [Hidamari](https://community.obsidian.md/plugins/yuki-workbench)，安装并启用。之后在第三方插件页检查更新。需要 Obsidian 1.7.2 或更高版本。
 
 ## 编辑 Markdown 笔记
 
@@ -30,7 +28,7 @@ npm test
 npm run build
 ```
 
-构建会生成 `dist/main.js` 和 `dist/manifest.json`。按照上面的安装步骤将两个文件一起放入插件目录。
+构建生成的 `dist/main.js` 和 `dist/manifest.json` 仅用于独立测试库。正式发布与社区审核见[发版指南](RELEASE.md)。
 
 ## 许可证
 

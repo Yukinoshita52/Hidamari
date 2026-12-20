@@ -8,9 +8,7 @@ Hidamari is an offline Markdown editing plugin for Obsidian. It helps you create
 
 ## Install or update
 
-1. Download `main.js` and `manifest.json` from the [latest release](https://github.com/Yukinoshita52/Hidamari/releases/latest). Hidamari requires Obsidian 1.7.2 or later.
-2. Place both files in `.obsidian/plugins/yuki-workbench/` inside your vault. The plugin ID is unchanged, so you can replace the two files in an existing installation.
-3. Enable **Hidamari** under **Settings → Community plugins**. If it is already enabled, turn it off and back on to load the update.
+Search for [Hidamari](https://community.obsidian.md/plugins/yuki-workbench) in **Settings → Community plugins → Browse**, install it and enable it. Check for updates in Community plugins. Hidamari requires Obsidian 1.7.2 or later.
 
 ## Edit a Markdown note
 
@@ -30,7 +28,7 @@ npm test
 npm run build
 ```
 
-The build produces `dist/main.js` and `dist/manifest.json`. Install them together using the steps above.
+Use `dist/main.js` and `dist/manifest.json` in an isolated test vault. Maintainers can follow the [release guide](RELEASE.md) to publish and request a Community review.
 
 ## License
 
