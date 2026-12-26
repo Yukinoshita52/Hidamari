@@ -34,9 +34,10 @@ jobs:
           subject-path: |
             dist/main.js
             dist/manifest.json
+            dist/styles.css
       - name: Publish attested files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/main.js dist/manifest.json \
+          gh release create "$GITHUB_REF_NAME" dist/main.js dist/manifest.json dist/styles.css \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "Hidamari $GITHUB_REF_NAME"

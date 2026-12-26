@@ -13,3 +13,4 @@ await build({
   outfile: outDir + '/main.js'
 });
 await copyFile('manifest.json', outDir + '/manifest.json');
+await copyFile('styles.css', outDir + '/styles.css');
