@@ -1,0 +1,90 @@
+body.hidamari-gap-0 { --hidamari-gap: 0.25em; }
+body.hidamari-gap-1 { --hidamari-gap: 0.5em; }
+body.hidamari-gap-2 { --hidamari-gap: 0.75em; }
+body.hidamari-gap-3 { --hidamari-gap: 1em; }
+
+/* Only adjacent nonempty prose lines. Wrapped text shares the same cm-line. */
+body:is(.hidamari-gap-0, .hidamari-gap-1, .hidamari-gap-2, .hidamari-gap-3)
+.markdown-source-view.mod-cm6 .cm-content > .cm-line:not([class*="HyperMD-"], :has(> br:only-child))
++ .cm-line:not([class*="HyperMD-"], :has(> br:only-child)) {
+  padding-top: var(--hidamari-gap);
+}
+.hidamari-reading .markdown-reading-view p > .hidamari-break {
+  display: block;
+  height: var(--hidamari-gap);
+}
+
+body.hidamari-width-33 { --hidamari-width: 33%; }
+body.hidamari-width-50 { --hidamari-width: 50%; }
+body.hidamari-width-75 { --hidamari-width: 75%; }
+body.hidamari-width-100 { --hidamari-width: 100%; }
+body.hidamari-constrain :is(.markdown-source-view, .markdown-reading-view) .image-embed {
+  max-width: 100%;
+}
+body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-width-100)
+:is(.markdown-source-view, .markdown-reading-view) .image-embed:not([width], :has(img[width]), .hidamari-resizing) {
+  display: inline-flex;
+  max-width: var(--hidamari-width);
+}
+.hidamari-resizing.image-embed,
+.hidamari-resizing.image-embed :is(.image-wrapper, img) {
+  width: var(--hidamari-preview) !important;
+  max-width: 100%;
+  height: auto !important;
+}
+
+.hidamari-image-tools, .hidamari-image-grip {
+  position: absolute;
+  z-index: 9;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.hidamari-image-tools:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 3px;
+  gap: 2px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+.hidamari-image-tools button {
+  font-size: var(--font-ui-small);
+  background: transparent;
+  padding: 0 8px;
+  box-shadow: none;
+  min-width: 32px;
+}
+.hidamari-image-tools button:hover {
+  background: var(--background-modifier-hover);
+}
+.hidamari-image-grip:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 40px;
+  cursor: ew-resize;
+  touch-action: none;
+  transform: translate(-50%, -50%);
+}
+.hidamari-image-grip::after {
+  content: "";
+  width: 8px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid var(--background-primary);
+  background: var(--interactive-accent);
+  box-shadow: var(--shadow-s);
+}
+.is-mobile .cm-editor .hidamari-image-tools button {
+  padding: 0 6px;
+  min-width: 44px;
+  height: 44px;
+}
+.is-mobile .hidamari-image-grip:not([hidden]) { width: 44px; height: 48px; }
+@media (pointer: coarse) {
+  .hidamari-image-tools button { min-width: 40px; height: 44px; }
+  .hidamari-image-grip:not([hidden]) { width: 44px; height: 48px; }
+}

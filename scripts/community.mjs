@@ -13,7 +13,7 @@ export function ensure(ok, message) {
 
 export const projects = new Map([
   ['vault-fetch', { repo: 'Yukinoshita52/obsidian-vault-fetch', files: ['manifest.json', 'main.js', 'styles.css'] }],
-  ['yuki-workbench', { repo: 'Yukinoshita52/Hidamari', files: ['manifest.json', 'main.js'] }],
+  ['yuki-workbench', { repo: 'Yukinoshita52/Hidamari', files: ['manifest.json', 'main.js', 'styles.css'] }],
 ]);
 
 function dashboard(id) {

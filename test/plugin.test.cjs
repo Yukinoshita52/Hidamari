@@ -15,9 +15,15 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
 
   const commands = [], extensions = [], cleanup = [], tabs = [];
   let saved = null, refreshes = 0, fail = false;
+  const classes = new Set();
+  const ownerDocument = { querySelectorAll: () => [], body: { classList: {
+    add: (...names) => names.forEach(name => classes.add(name)),
+    remove: (...names) => names.forEach(name => classes.delete(name))
+  } } };
   class Plugin {
+    registerMarkdownPostProcessor(fn) { this.post = fn; }
     app = {
-      workspace: { updateOptions() { refreshes++; }, onLayoutReady() {}, on() {} },
+      workspace: { containerEl: { ownerDocument }, iterateAllLeaves() {}, updateOptions() { refreshes++; }, onLayoutReady() {}, on() {} },
       vault: { on() {} },
       metadataCache: {}
     };
@@ -51,8 +57,9 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   }
   assert.equal(tabs.length, 1);
   const rows = tabs[0].getSettingDefinitions();
-  assert.equal(rows.length, 5);
-  const toggles = [];
+  assert.equal(rows.length, 12);
+  assert.deepEqual([...classes], ['hidamari-gap-1', 'hidamari-reading', 'hidamari-width-50', 'hidamari-constrain']);
+  const toggles = [], dropdowns = [];
   for (const row of rows) row.render({ addToggle(fn) {
     const toggle = {
       setValue(value) { this.value = value; return this; },
@@ -60,7 +67,16 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
       onChange(change) { this.change = change; return this; }
     };
     fn(toggle); toggles.push(toggle);
+  }, addDropdown(fn) {
+    const dropdown = {
+      choices: [], addOption(key) { this.choices.push(key); },
+      setValue(value) { this.value = value; return this; },
+      setDisabled() {}, onChange(change) { this.change = change; return this; }
+    };
+    fn(dropdown); dropdowns.push(dropdown);
   } });
+  assert.deepEqual(dropdowns.map(d => d.value), ['0.5', '50']);
+  assert.deepEqual(dropdowns[1].choices, ['33', '50', '75', '100']);
   assert.ok(toggles.every(t => t.value));
   const typeSpace = doc => {
     const info = editorInfoField.init(() => ({ file: { extension: 'md' } }));
@@ -76,9 +92,15 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   assert.equal(typeSpace('[]'), '- [ ] ');
   assert.equal(typeSpace('》'), '》 ');
   assert.equal(refreshes, 3);
+  await dropdowns[0].change('0.75');
+  await dropdowns[1].change('33');
+  assert.ok(classes.has('hidamari-gap-2'));
+  assert.ok(classes.has('hidamari-width-33'));
   await Promise.all(toggles.slice(2).map(t => t.change(false)));
   assert.equal(commands[0].checkCallback(true), false);
-  assert.deepEqual(saved.editor, { todo: true, quote: false, spacing: false, drag: false, history: false });
+  assert.deepEqual(saved.editor, { todo: true, quote: false, spacing: false, drag: false, history: false,
+    paragraphs: false, gap: '0.75', reading: false, images: false, width: '33', handles: false, constrain: false });
+  assert.equal(classes.size, 0);
   fail = true;
   await toggles[0].change(false);
   assert.equal(typeSpace('[]'), '- [ ] ');
