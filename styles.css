@@ -267,15 +267,6 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   .hidamari-diary .hd-tile { width: 72px; height: 72px; }
 }
 
-.hidamari-diary .hd-choice:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  font-size: var(--font-ui-small);
-  background: var(--hd-soft);
-}
-.hidamari-diary .hd-choice button { flex-shrink: 0; padding-inline: 5px; }
 @media (max-width: 360px) {
   :is(.modal, .hd-home).hidamari-diary .hd-toolbar button { padding-inline: 6px; gap: 4px; }
   .hidamari-diary .hd-scenery { width: 32%; }
@@ -288,32 +279,6 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 }
 .hidamari-diary .hd-missing { color: var(--text-error); }
 
-/* Obsidian positions ItemView content below the phone header. */
-.is-phone .workspace-leaf-content[data-type="hidamari-journal"] .view-content.hd-home {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  /* Obsidian 已从工作区高度中扣除键盘，底部安全区变量也包含该高度。 */
-  --hd-bottom: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
-  padding: 0 0 calc(62px + clamp(0px, var(--hd-bottom) - var(--keyboard-height, 0px), 48px));
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.hd-home.hidamari-diary .hd-toolbar { padding: 8px 10px; }
-.hd-home.hidamari-diary .hd-toolbar button {
-  flex-direction: column;
-  gap: 5px;
-  height: 54px;
-  min-width: 50px;
-  padding: 0 6px;
-  font-size: 12px;
-}
-.hd-home.hidamari-diary .hd-toolbar button:first-of-type {
-  background: var(--hd-ink);
-  color: var(--hd-paper);
-  min-width: 86px;
-}
 .hd-home.hidamari-diary .hd-header { padding: 4px 12px; }
 .hd-home.hidamari-diary .hd-header button { padding-inline: 10px; }
 .hd-home .hd-status { text-align: center; }
@@ -324,17 +289,6 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   flex: 1;
 }
 .hd-home .hd-review h2 { margin: 6px 0; color: var(--hd-ink); }
-.hd-home.hidamari-diary .hd-row {
-  width: 100%;
-  height: 62px;
-  gap: 14px;
-  justify-content: flex-start;
-  border-bottom: 1px solid var(--background-modifier-border);
-  border-radius: 0;
-  font-size: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.hd-home .hd-row span:last-child { margin-left: auto; }
 .hd-home .hd-stamp { color: var(--hd-hint); font-size: 14px; line-height: 44px; }
 .hd-home .hd-open-note { float: right; }
 .hd-home .hd-prose { white-space: pre-wrap; line-height: 1.85; overflow-wrap: anywhere; }
@@ -354,56 +308,392 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 }
 .hidamari-diary .hd-format { bottom: 5px; }
 .hidamari-diary .hd-preview-label { top: 6px; }
-.is-phone .workspace > button.hd-shortcut:not([hidden]) {
+
+/* iPhone diary. Obsidian reduces its workspace height when the keyboard opens. */
+.is-phone .modal-container.hd-journal-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: var(--hd-available, 100%);
+  max-height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+.is-phone .hd-journal-layer .modal.hd-shell {
+  --hd-paper: #faf6ed;
+  --hd-line: #e8dfd1;
+  --hd-ink: #44392e;
+  --hd-hint: #746655;
+  --hd-soft: #efe8da;
+  --hd-tile: #fffdf7;
+  --hd-accent: #a44e32;
+  --hd-title: Georgia, 'Songti SC', 'STSong', serif;
+  --hd-bottom: clamp(0px, max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px)) - var(--keyboard-height, 0px), 48px);
   position: absolute;
-  right: 16px;
-  bottom: calc(max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 70px);
-  z-index: 4;
+  inset: 0;
+  transform: none;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  margin: 0;
+  padding: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px)) 0 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--hd-paper);
+  color: var(--hd-ink);
+  box-sizing: border-box;
+}
+.theme-dark .hd-journal-layer .hd-shell[data-skin="sun"] {
+  --hd-paper: #242222;
+  --hd-line: #443e38;
+  --hd-ink: #f7eee1;
+  --hd-soft: #403932;
+  --hd-hint: #c5b7a9;
+  --hd-tile: #312d2b;
+  --hd-accent: #ffc99e;
+}
+.hd-journal-layer .hd-shell.hidamari-diary[data-skin="album"] {
+  --hd-paper: #f4f4f7;
+  --hd-ink: #1f2132;
+  --hd-line: #dddfe8;
+  --hd-soft: #e2e5f4;
+  --hd-hint: #63687c;
+  --hd-tile: white;
+  --hd-accent: #455dc6;
+  --hd-title: var(--font-interface);
+}
+.theme-dark .hd-journal-layer .hd-shell.hidamari-diary[data-skin="album"] {
+  --hd-paper: #121319;
+  --hd-ink: #f4f4fe;
+  --hd-line: #303241;
+  --hd-soft: #2b3044;
+  --hd-hint: #adb4c8;
+  --hd-tile: #20222c;
+  --hd-accent: #b0c5ff;
+}
+.hd-journal-layer .hd-shell.hidamari-diary[data-skin="friend"] {
+  --hd-paper: #fff8ee;
+  --hd-ink: #593d38;
+  --hd-line: #eedbd2;
+  --hd-soft: #f7e7d6;
+  --hd-hint: #82615a;
+  --hd-tile: #fffefd;
+  --hd-accent: #aa503f;
+  --hd-title: ui-rounded, 'PingFang SC', sans-serif;
+}
+.theme-dark .hd-journal-layer .hd-shell.hidamari-diary[data-skin="friend"] {
+  --hd-paper: #292029;
+  --hd-ink: #ffefe2;
+  --hd-line: #553d4a;
+  --hd-soft: #503743;
+  --hd-hint: #d5b8b4;
+  --hd-tile: #392b35;
+  --hd-accent: #ffbba6;
+}
+.hd-shell .hd-surface.modal-content {
+  box-sizing: border-box;
+  flex: 1;
+  padding: 0;
+  margin: 0;
+  background: var(--hd-paper);
+  color: var(--hd-ink);
+  overflow: hidden;
+}
+.hd-shell .hd-editor {
+  container: hd-diary / size;
+  position: relative;
+}
+.hd-shell .hd-mast {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  padding: 12px 20px 16px 24px;
+}
+.hd-shell .hd-mast h1 {
+  font: 650 29px/1.35 var(--hd-title);
+  color: var(--hd-ink);
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+.hd-shell.hidamari-diary button.hd-style-switch {
+  color: var(--hd-hint);
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.hd-shell .hd-stream {
+  flex: 1;
+  min-height: 0;
+  padding: 2px 20px calc(var(--hd-bottom) + 94px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hd-shell .hd-cover {
+  height: clamp(176px, 25vh, 242px);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #fae4c4;
+  color: #503727;
+  border-radius: 18px;
+}
+.hd-shell .hd-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(148deg,#fff4db 5%,#ffdba6 53%,#f6aa81);
+}
+.hd-shell .hd-art svg { width: 100%; height: 100%; }
+.modal.hd-shell.hidamari-diary .hd-start {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  background: transparent;
+  color: inherit;
+  padding: 22px;
+  text-align: left;
+  white-space: normal;
+}
+.hd-shell .hd-cover-date { align-items: center; gap: 12px; }
+.hd-shell .hd-cover-date > span:last-child { flex-direction: column; align-items: flex-start; gap: 4px; font-size: 14px; font-weight: 500; }
+.hd-shell .hd-numeral { font: 500 57px/1 var(--hd-title); }
+.hd-shell .hd-write-label {
+  gap: 7px;
+  align-items: center;
+  padding: 0 16px;
+  height: 44px;
+  color: #fffbee;
+  background: #354e46;
+  border-radius: 22px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.modal.hd-shell.hidamari-diary .hd-quick-photo {
+  position: absolute;
+  bottom: 22px;
+  right: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: #fff9e9;
+  color: #354e46;
+}
+.hd-shell .hd-quick-photo svg { width: 22px; height: 22px; }
+.hd-shell .hd-section h2 {
+  font: 600 18px/1.3 var(--hd-title);
+  margin: 26px 2px 14px;
+  color: var(--hd-ink);
+}
+.hd-shell .hd-posts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.modal.hd-shell.hidamari-diary .hd-post {
+  flex-direction: column;
+  width: 100%;
+  height: auto;
+  align-items: stretch;
+  padding: 0;
+  gap: 10px;
+  white-space: normal;
+  text-align: left;
+  background: transparent;
+  color: var(--hd-ink);
+  border-radius: 0;
+}
+.hd-shell .hd-post .hd-when { align-items: baseline; justify-content: space-between; font-size: 14px; font-weight: 550; }
+.hd-shell .hd-when span:last-child { color: var(--hd-hint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.hd-shell .hd-frame {
+  display: flex;
+  position: relative;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  aspect-ratio: 4/3;
+  border-radius: 14px;
+  background: var(--hd-soft);
+  overflow: hidden;
+}
+.hd-shell .hd-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hd-shell .hd-frame svg { height: 28px; width: 28px; }
+.hd-shell .hd-count { position: absolute; right: 10px; bottom: 10px; padding: 3px 8px; background: #0009; color: white; border-radius: 10px; }
+.hd-shell .hd-caption { flex-direction: column; align-items: flex-start; font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.hd-shell .hd-caption .hd-feeling { color: var(--hd-accent); font-size: 13px; }
+.hd-shell.hidamari-diary .hd-earlier { width: 100%; margin-top: 14px; }
+.hd-shell[data-skin="sun"] .hd-post { font-family: var(--hd-title); }
+.hd-shell[data-skin="sun"] .hd-frame { border: 6px solid var(--hd-tile); box-shadow: 0 2px 10px #35220718; border-radius: 4px; }
+
+.hd-shell[data-skin="album"] .hd-cover { height: 168px; color: white; border-radius: 22px; }
+.hd-shell[data-skin="album"] .hd-art { background: linear-gradient(115deg,#26345f,#4c68ac 68%,#acbde8); }
+.hd-shell[data-skin="album"] .hd-art svg { position: absolute; right: -12%; top: -23%; height: 150%; width: 78%; color: #ebf1ff45; stroke-width: 0.55; transform: rotate(11deg); }
+.hd-shell[data-skin="album"] .hd-numeral { font-weight: 700; font-size: 48px; letter-spacing: -0.04em; }
+.hd-shell[data-skin="album"] .hd-write-label { background: #fff; color: #273968; }
+.hd-shell.hidamari-diary[data-skin="album"] .hd-quick-photo { background: #ffffffde; color: #273968; }
+.hd-shell[data-skin="album"] .hd-posts { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
+.modal.hd-shell[data-skin="album"] .hd-post { background: var(--hd-tile); border-radius: 16px; padding-bottom: 12px; overflow: hidden; }
+.hd-shell[data-skin="album"] .hd-when { order: 1; flex-direction: column; gap: 3px; padding: 0 12px; font-size: 13px; }
+.hd-shell[data-skin="album"] .hd-caption { order: 2; padding: 0 12px; }
+.hd-shell[data-skin="album"] .hd-frame { aspect-ratio: 1; border-radius: 0; }
+.hd-shell[data-skin="album"] .hd-post:not(:has(img, svg)) { padding-top: 14px; }
+.hd-shell[data-skin="friend"] .hd-cover { background: #ffceaf; color: #5f3630; border-radius: 32px 32px 32px 8px; }
+.hd-shell[data-skin="friend"] .hd-art { inset: 8% 0 0 42%; background: transparent; }
+.hd-shell[data-skin="friend"] .hd-numeral { font-weight: 750; }
+.hd-shell[data-skin="friend"] .hd-write-label { background: #6b443e; color: #fff9e9; }
+.hd-shell.hidamari-diary[data-skin="friend"] .hd-quick-photo { color: #623d35; top: 12px; right: 12px; bottom: auto; }
+.modal.hd-shell[data-skin="friend"] .hd-post { padding: 15px; border-radius: 22px 22px 22px 6px; background: var(--hd-tile); }
+.hd-shell[data-skin="friend"] .hd-frame { aspect-ratio: 5/3; border-radius: 16px; }
+.hd-shell[data-skin="friend"] .hd-when { color: var(--hd-accent); }
+
+.is-phone .workspace > button.hd-shortcut:not([hidden]),
+.is-phone .modal.hd-shell > button.hd-shortcut:not([hidden]) {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  width: auto;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 24px;
-  background: #265f58;
-  color: #fbfcf8;
-  box-shadow: var(--shadow-s);
-}
-/* Native floating controls leave the middle of the bottom row free. */
-.is-phone.has-native-chrome.is-floating-nav .workspace > button.hd-shortcut:not([hidden]) {
+  width: 88px;
+  height: 44px;
+  padding: 0;
   left: 52%;
-  right: auto;
+  bottom: calc(8px + clamp(0px, max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) - var(--keyboard-height, 0px), 48px));
   transform: translateX(-50%);
-  bottom: calc(max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 8px);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 24px;
+  background: var(--background-primary);
+  box-shadow: 0 2px 12px #0002;
+  color: var(--text-normal);
+  font-size: 14px;
 }
+.is-phone .modal.hd-shell > button.hd-shortcut:not([hidden]) { background: var(--hd-tile); color: var(--hd-ink); border-color: var(--hd-line); }
 .hd-shortcut span { display: inline-flex; }
 .is-phone .workspace > button.hd-shortcut[hidden],
-.is-phone .workspace:has(.cm-focused, textarea:focus, input:focus) > button.hd-shortcut:not([hidden]) { display: none; }
-.hd-home .hd-hint { padding-bottom: 2px; }
-.hd-home .hd-privacy {
-  font-size: 12px;
-  color: var(--hd-hint);
-  text-align: center;
-  padding: 0 12px 6px;
+.is-phone .workspace:has(.cm-focused, textarea:focus, input:focus) > button.hd-shortcut:not([hidden]),
+.is-phone .modal.hd-shell:has(.hd-text:focus) > button.hd-shortcut:not([hidden]) { display: none; }
+.hd-shell .hd-header { padding: 6px 14px; }
+.hd-shell .hd-header .hd-status { flex: 1; font-size: 12px; }
+.hd-shell .hd-header .hd-add { margin-left: auto; }
+.hd-shell .hd-header .hd-add svg { width: 23px; height: 23px; }
+.hd-shell.hidamari-diary .hd-header .hd-save {
+  background: transparent;
+  color: var(--hd-accent);
+  padding: 0 6px;
+  font-weight: 600;
 }
-.hd-home .hd-editor:has(.hd-text:focus) :is(.hd-hint, .hd-privacy) { display: none; }
+.hd-shell .hd-page { padding: 0 24px; }
+.hd-shell .hd-page .hd-banner { padding: 12px 0 18px; border-color: var(--hd-line); }
+.hd-shell.hidamari-diary textarea.hd-text { color: var(--hd-ink); padding-bottom: calc(72px + var(--hd-bottom)); font-size: 18px; }
+.hd-shell.hidamari-diary textarea.hd-text:focus { padding-bottom: 48px; }
+.hd-shell .hd-toolbar[hidden] { display: none; }
+.hd-shell.hidamari-diary .hd-toolbar {
+  position: absolute;
+  top: 58px;
+  right: 16px;
+  width: 196px;
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--hd-line);
+  border-radius: 18px;
+  background: var(--hd-tile);
+  box-shadow: var(--shadow-s);
+  z-index: 2;
+}
+.hd-shell.hidamari-diary .hd-toolbar button { width: 100%; justify-content: start; gap: 12px; }
+.hd-shell .hd-moods:not([hidden]) {
+  position: absolute;
+  top: 58px;
+  right: 16px;
+  width: min(300px, 90%);
+  border-radius: 18px;
+  background: var(--hd-tile);
+  box-shadow: var(--shadow-s);
+  z-index: 2;
+}
+.hd-shell .hd-review { flex: 1; overflow-y: auto; padding: 6px 22px calc(80px + var(--hd-bottom)); }
+.hd-shell .hd-review h2 { font: 600 26px/1.3 var(--hd-title); color: var(--hd-ink); margin: 8px 0; }
+.hd-shell .hd-stamp { color: var(--hd-hint); font-size: 14px; line-height: 44px; }
+.hd-shell .hd-open-note { float: right; }
+.hd-shell .hd-prose { white-space: pre-wrap; line-height: 1.85; overflow-wrap: anywhere; }
+.hd-shell .hd-review figure { position: relative; margin: 16px 0; clear: both; }
+.hd-shell .hd-review :is(img, video) { display: block; width: 100%; height: auto; border-radius: 12px; }
+.hd-shell .hd-review figcaption { margin-top: 7px; font-size: 12px; color: var(--hd-hint); overflow-wrap: anywhere; }
+.hidamari-diary .hd-format, .hidamari-diary .hd-preview-label {
+  position: absolute;
+  left: 4px;
+  background: rgb(0 0 0 / 68%);
+  color: white;
+  border-radius: 6px;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+.hidamari-diary .hd-format { bottom: 5px; }
+.hidamari-diary .hd-preview-label { top: 6px; }
+@container hd-diary (max-height: 510px) {
+  .hd-shell .hd-page:has(.hd-text:focus) :is(.hd-banner, .hd-gallery) { display: none; }
+  .hd-shell .hd-page .hd-banner { padding: 0 0 4px; margin-bottom: 6px; }
+  .hd-shell .hd-day { font-size: 32px; }
+  .hd-shell .hd-gallery { padding-bottom: 6px; }
+  .hd-shell .hd-tile { width: 74px; height: 74px; }
+  .hd-shell .hd-toolbar, .hd-shell .hd-moods:not([hidden]) { max-height: calc(100% - 68px); overflow-y: auto; }
+}
+.hd-shell.hidamari-diary figure button.hd-info {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  color: #fff;
+  background: transparent;
+}
+.hd-shell .hd-info span { padding: 5px; background: #0008; border-radius: 50%; }
+.hd-shell .hd-info svg { width: 16px; height: 16px; }
+.hd-shell[data-page="feed"] .hd-surface::after,
+.hd-shell[data-page="read"] .hd-surface::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(78px + var(--hd-bottom));
+  background: linear-gradient(transparent, var(--hd-paper) 94%);
+  pointer-events: none;
+}
 
-.hd-home .hd-editor { container: hd-diary / size; }
-@container hd-diary (max-height: 460px) {
-  .hd-home .hd-banner { padding: 0 0 4px; margin-bottom: 6px; }
-  .hd-home .hd-day { font-size: 34px; }
-  .hd-home .hd-scenery { max-width: 82px; }
-  .hd-home .hd-hint, .hd-home .hd-privacy { display: none; }
-  .hd-home .hd-gallery { padding-bottom: 6px; }
-  .hd-home .hd-tile { width: 74px; height: 74px; }
-  .hd-home.hidamari-diary .hd-toolbar { padding-block: 3px; }
-  .hd-home .hd-page:has(.hd-text:focus) :is(.hd-banner, .hd-gallery) { display: none; }
-  .hd-home .hd-moods { flex-wrap: nowrap; overflow-x: auto; flex: none; }
-  .hd-home .hd-moods button { flex: none; }
+.hd-shell .hd-themes[hidden] { display: none; }
+.hd-shell .hd-themes:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: none;
+  padding: 0 20px 18px;
 }
-@container hd-diary (max-height: 260px) {
-  .hd-home .hd-editor:has(.hd-text:focus) .hd-toolbar { display: none; }
-  .hd-home.hidamari-diary textarea.hd-text { min-height: 44px; }
+.hd-shell.hidamari-diary .hd-themes button.hd-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  padding: 4px 4px 8px;
+  background: var(--hd-tile);
+  border: 1px solid var(--hd-line);
+  font-size: 12px;
+  color: var(--hd-ink);
 }
+.hd-shell.hidamari-diary .hd-themes .hd-theme[aria-pressed="true"] { border-color: var(--hd-accent); }
+.hd-theme .hd-swatch {
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(44px, 15vw, 74px);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.hd-theme .hd-swatch svg { width: 100%; height: 100%; }
+.hd-theme[data-theme="sun"] .hd-swatch { background: #ffdeb0; }
+.hd-theme[data-theme="album"] .hd-swatch { background: #405897; color: #e1edff; }
+.hd-theme[data-theme="album"] .hd-swatch svg { width: 55%; stroke-width: 1; }
+.hd-theme[data-theme="friend"] .hd-swatch { background: #ffceaf; }
+.hd-theme[data-theme="friend"] .hd-swatch svg { width: auto; }
+.hd-theme .hd-theme-name { align-items: center; gap: 2px; }
+.hd-theme .hd-theme-name svg { width: 14px; height: 14px; }

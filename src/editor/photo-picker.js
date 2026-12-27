@@ -1,4 +1,4 @@
-const { Modal, Notice, Platform } = require('obsidian');
+const { Modal, Notice } = require('obsidian');
 const { importPhoto } = require('./originals');
 
 async function makePreview(doc, bytes) {
@@ -34,7 +34,6 @@ async function makePreview(doc, bytes) {
 }
 
 const errors = {
-  jpeg: ['相册返回 JPEG。HEIC 请用「当前」重选，原生 JPEG 请从文件导入。', 'Photos provided JPEG. Retry with Current for HEIC, or choose Files for original JPEGs.'],
   format: ['已跳过不支持的文件。', 'Unsupported file skipped.'],
   size: ['已跳过空文件或超过 128 MiB 的附件。', 'Empty file or attachment over 128 MiB skipped.'],
   changed: ['编辑位置已变化，已停止插入。已保存的文件保留在附件目录。', 'Editor changed. Import stopped. Saved files remain in the attachment folder.'],
@@ -61,17 +60,12 @@ function registerPhotos(plugin, zh) {
       app.workspace.getActiveFile() === note && note.path === source && !editor.cm?.state.readOnly &&
       editor.getValue() === snapshot;
     modal.setTitle(label);
-    root.createEl('p', { text: zh ?
-      '相册支持 HEIC 和 PNG 截图。要保留未修改的原片，请先从「照片」导出，再从「文件」选择。实况照片可选 LIVP 或同时选原片和 MOV。' :
-      'Photos accepts HEIC and PNG screenshots. For exact originals, export unmodified originals and pick them in Files. For Live Photos, select LIVP or both the original and MOV.' });
-    if (Platform.isIosApp) root.createEl('p', { text: zh ? '图库左下角「…」→ 选项 → 全尺寸、当前，可避免自动转换成 JPEG。' :
-      'In Photos, choose … → Options → Full Size and Current to avoid automatic conversion.' });
     const actions = root.createDiv({ cls: 'hidamari-photo-actions' });
     const status = root.createEl('p', { attr: { 'aria-live': 'polite' } });
-    status.textContent = zh ? '按收到的文件逐字节校验，可能含位置。HEIC 和 LIVP 可另存预览图，单文件上限 128 MiB。' :
-      'Files are verified byte for byte and may include location. HEIC and LIVP get a separate preview. Limit 128 MiB per file.';
+    status.textContent = zh ? '所选文件会存入附件，可能包含位置。' :
+      'Selected files are saved as attachments and may include location.';
     let busy = false;
-    async function insert(files, album) {
+    async function insert(files) {
       if (busy || !files.length || current !== modal) return;
       busy = true;
       actions.hidden = true;
@@ -80,7 +74,7 @@ function registerPhotos(plugin, zh) {
         if (!valid()) break;
         status.textContent = (zh ? '正在导入 ' : 'Importing ') + (index + 1) + ' / ' + files.length;
         try {
-          const item = await importPhoto(app, source, file, album, bytes => makePreview(doc, bytes), valid, zh);
+          const item = await importPhoto(app, source, file, bytes => makePreview(doc, bytes), valid, zh);
           if (item.markdown) links.push(item.markdown);
           if (item.error) warnings.add(item.error);
           if (item.noPreview) warnings.add('preview');
@@ -106,12 +100,12 @@ function registerPhotos(plugin, zh) {
       if (album) input.accept = 'image/heic,image/heif,image/*';
       const button = actions.createEl('button', { text: title, cls: album ? 'mod-cta' : '' });
       button.onclick = () => input.click();
-      input.onchange = () => insert(Array.from(input.files || []), album).catch(() => {
+      input.onchange = () => insert(Array.from(input.files || [])).catch(() => {
         modal.close();
         new Notice(errors.write[zh ? 0 : 1]);
       });
     }
-    picker(true, zh ? '从相册选择 HEIC 或 PNG' : 'Choose HEIC or PNG from Photos');
+    picker(true, zh ? '从相册选择' : 'Choose from Photos');
     picker(false, zh ? '从文件导入原件' : 'Import from Files');
     modal.onClose = () => { if (current === modal) current = null; };
     modal.open();

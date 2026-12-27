@@ -36,18 +36,18 @@ function fixture() {
       async readBinary(target) { return saved.get(target.path).slice(0); }
     }
   };
-  const run = (input, album = true, preview = async () => jpeg, valid = () => true) =>
-    importPhoto(app, '日记.md', input, album, preview, valid, true);
+  const run = (input, preview = async () => jpeg, valid = () => true) =>
+    importPhoto(app, '日记.md', input, preview, valid, true);
   return { app, run, saved };
 }
 
 test('相册按文件头验证 HEIC，拒绝伪装的扩展名', async () => {
   const { run, saved } = fixture();
-  for (const bytes of [jpeg, mov, new ArrayBuffer(2)]) {
+  for (const bytes of [mov, new ArrayBuffer(2)]) {
     assert.equal((await run(file('a.HEIC', bytes))).error, 'format');
   }
   assert.equal(saved.size, 0);
-  assert.equal(identify('a.jpeg', heic, true), 'heic');
+  assert.equal(identify('a.jpeg', heic), 'heic');
   assert.doesNotMatch(filename('../a/b[#].heic', 'heic'), /[\/#[\]]/);
 });
 
@@ -66,7 +66,7 @@ test('文件模式原样保留 JPEG、MOV 与实况包，静态预览不改变�
   const { saved, run } = fixture();
   const live = archive(heic);
   for (const [name, bytes] of [['a.jpeg', jpeg], ['a.mov', mov], ['a.livp', live]]) {
-    const result = await run(file(name, bytes), false, async still => {
+    const result = await run(file(name, bytes), async still => {
       assert.deepEqual(still, new Uint8Array(heic));
       return jpeg;
     });
@@ -82,7 +82,7 @@ test('文件模式原样保留 JPEG、MOV 与实况包，静态预览不改变�
 test('解码失败仍可链接原件，校验失败不插入', async () => {
   const { app, run, saved } = fixture();
   const image = file('a.heic', heic);
-  const result = await run(image, true, async () => { throw Error('unsupported'); });
+  const result = await run(image, async () => { throw Error('unsupported'); });
   assert.equal(result.markdown, '[[附件/a.heic|原片]]');
   assert.equal(result.noPreview, true);
   assert.equal(saved.size, 1);
@@ -93,7 +93,7 @@ test('解码失败仍可链接原件，校验失败不插入', async () => {
 test('文件过大、笔记已切换或取消时不创建附件', async () => {
   const { saved, run } = fixture();
   assert.equal((await run({ size: 128 * 1024 * 1024 + 1 })).error, 'size');
-  assert.equal((await run(file('a.heic', heic), true, null, () => false)).error, 'changed');
+  assert.equal((await run(file('a.heic', heic), null, () => false)).error, 'changed');
   assert.equal(saved.size, 0);
 });
 
@@ -105,7 +105,7 @@ test('分配附件路径期间取消，不再创建原件或预览', async () =>
       step++;
       return name;
     };
-    const result = await run(file('照片.heic', heic), true, async () => jpeg, () => step < cancelAt);
+    const result = await run(file('照片.heic', heic), async () => jpeg, () => step < cancelAt);
     assert.equal(result.error, 'changed');
     assert.equal(saved.size, cancelAt - 1);
   }
@@ -114,21 +114,22 @@ test('分配附件路径期间取消，不再创建原件或预览', async () =>
 test('相册直接保留 PNG 截图，按真实文件头识别，写入后字节一致', async () => {
   const png = Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]).buffer;
   const { run, saved } = fixture();
-  assert.equal(identify('无后缀', png, true), 'png');
-  assert.equal(identify('错误.jpeg', png, true), 'png');
-  const result = await run(file('截图.PNG', png), true, () => assert.fail('PNG 不应重新编码'));
+  assert.equal(identify('无后缀', png), 'png');
+  assert.equal(identify('错误.jpeg', png), 'png');
+  const result = await run(file('截图.PNG', png), () => assert.fail('PNG 不应重新编码'));
   assert.equal(result.original, '附件/截图.png');
   assert.equal(result.markdown, '![[附件/截图.png]]');
   assert.deepEqual(saved.get(result.original), png);
   assert.equal(saved.size, 1);
-  assert.equal((await run(file('伪装.png', jpeg))).error, 'format');
+  assert.equal((await run(file('错名.png', jpeg))).original, '附件/错名.jpeg');
 });
 
-test('相册 JPEG 在确认前不写入，确认后保留交付字节', async () => {
+test('图库直接写入 JPEG，文件名缺失或错误时仍按文件头识别，保留字节', async () => {
   const { run, saved } = fixture();
-  const picture = file('图.JPG', jpeg);
-  assert.equal((await run(picture)).error, 'jpeg');
-  assert.equal(saved.size, 0);
-  const accepted = await run(picture, false);
-  assert.deepEqual(saved.get(accepted.original), jpeg);
+  for (const name of ['图.JPG', '相机.HEIC', '无后缀']) {
+    const result = await run(file(name, jpeg), () => assert.fail('JPEG 不应重新编码'));
+    assert.match(result.original, /\.jpe?g$/);
+    assert.deepEqual(saved.get(result.original), jpeg);
+    assert.equal(result.markdown, '![[' + result.original + ']]');
+  }
 });

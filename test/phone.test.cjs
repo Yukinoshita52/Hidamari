@@ -5,14 +5,24 @@ const { readFileSync } = require('node:fs');
 
 function load(platform = { isIosApp: true, isPhone: true }) {
   const mod = {};
-  class ItemView {
-    constructor(leaf) {
-      this.leaf = leaf;
-      this.contentEl = { classList: { add() {} }, empty() {}, createDiv() { return {}; } };
+  class Modal {
+    constructor(app) {
+      this.app = app;
+      this.modalEl = { classList: { add() {} }, dataset: {} };
+      this.containerEl = { classList: { add() {} }, ownerDocument: { defaultView: {} } };
+      this.contentEl = { querySelector() {}, classList: { add() {} }, empty() {}, createDiv: () => ({}) };
     }
+    setTitle() {}
+    open() { this.app.openCount++; this.onOpen(); }
+    close() { this.onClose(); }
   }
   runInNewContext(readFileSync('src/diary/phone.js', 'utf8'), {
-    module: mod, require: () => ({ Platform: platform, ItemView })
+    module: mod, require: id => {
+      if (id === 'obsidian') return { Platform: platform, Modal };
+      if (id === './entry') return require('../src/diary/entry');
+      if (id === './feed') return { styles: [['sun']], readStyle: () => 0, renderFeed: () => ({ loaded: Promise.resolve() }) };
+      throw Error(id);
+    }
   });
   return mod.exports;
 }
@@ -25,49 +35,60 @@ test('首页仅在 iPhone 默认启用，支持设备级关闭', () => {
   assert.equal(load().enabled({ loadLocalStorage: () => ({ enabled: false }) }), false);
 });
 
-test('自动打开只增加一个日记标签，切回原笔记和关闭快捷入口不影响笔记', async () => {
-  const root = {}, leaves = [], handlers = {};
-  let creator, launch, session, shortcut, preference;
+test('日记首页不替换笔记标签，笔记和日记共用同一个切换入口并支持本机关闭', () => {
+  const original = { view: { getViewType: () => 'markdown' } };
+  let launch, session, shortcut, preference;
   const workspace = {
-    containerEl: {}, rootSplit: root,
-    onLayoutReady(fn) { launch = fn; },
-    on(key, fn) { handlers[key] = fn; },
-    getLeavesOfType: type => leaves.filter(l => l.view.getViewType() === type),
-    getLeaf(mode) {
-      assert.equal(mode, 'tab');
-      const leaf = { getRoot: () => root, view: { getViewType: () => 'empty' },
-        async setViewState() { this.view = creator(this); await this.view.onOpen(); } };
-      leaves.push(leaf);
-      return leaf;
-    },
-    setActiveLeaf(leaf) { this.activeLeaf = leaf; handlers['active-leaf-change'](); },
-    iterateRootLeaves(fn) { leaves.forEach(fn); },
-    async revealLeaf() {}
+    containerEl: {}, activeLeaf: original,
+    onLayoutReady(fn) { launch = fn; }, on() {}
   };
-  const original = { getRoot: () => root, view: { getViewType: () => 'markdown' } };
-  workspace.activeLeaf = original;
-  leaves.push(original);
   const plugin = {
-    app: { workspace, loadLocalStorage: () => preference, saveLocalStorage: (k, v) => { preference = v; } },
-    registerView(type, fn) { creator = fn; }, registerEvent() {}, register() {}, registerDomEvent() {}
+    app: { workspace, openCount: 0, metadataCache: { on() {} }, vault: { on() {}, getMarkdownFiles: () => [] },
+      loadLocalStorage: () => preference, saveLocalStorage: (key, v) => { preference = v; } },
+    registerEvent() {}, register() {}, registerDomEvent() {}
   };
-  const show = load().registerPhone(plugin, true, host => { session = host; return true; }, () => {
-    shortcut = { classList: { add() {} } };
-    return shortcut;
+  const buttons = [];
+  const show = load().registerPhone(plugin, true, host => {
+    session = host;
+    host.focus = () => {};
+    return true;
+  }, (parent, icon, name, click) => {
+    const item = { name, click, classList: { add(cls) { item.className = cls; } } };
+    if (parent === workspace.containerEl) shortcut = item;
+    buttons.push(item);
+    return item;
   });
   launch();
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(workspace.activeLeaf.view.getViewType(), 'hidamari-journal');
-  await session.notes();
+  assert.equal(plugin.app.openCount, 1);
   assert.equal(workspace.activeLeaf, original);
+  assert.ok(shortcut.hidden);
+  assert.equal(buttons[1].className, shortcut.className);
+  buttons[1].click();
   assert.equal(shortcut.hidden, false);
-  await Promise.all([show(), show()]);
-  assert.equal(leaves.length, 2);
+  shortcut.click();
+  assert.equal(plugin.app.openCount, 2);
+  buttons[2].click();
+  show();
+  assert.ok(session);
+  show();
+  assert.equal(plugin.app.openCount, 3);
   plugin.phonePreference(false);
-  await new Promise(resolve => setImmediate(resolve));
   assert.equal(workspace.activeLeaf, original);
   assert.ok(shortcut.hidden);
   assert.equal(preference.enabled, false);
+});
+
+test('本地风格只接受三种已知选择，未知值恢复日光纸笺', () => {
+  const mod = {};
+  runInNewContext(readFileSync('src/diary/feed.js', 'utf8'), {
+    module: mod, require: () => ({})
+  });
+  const { readStyle, styles } = mod.exports;
+  assert.equal(styles.length, 3);
+  for (const [i, [name]] of styles.entries()) {
+    assert.equal(readStyle({ loadLocalStorage: () => name }), i);
+  }
+  assert.equal(readStyle({ loadLocalStorage: () => 'unknown' }), 0);
 });
 
 test('回看只列日记目录中按日记格式命名的文件，按日期倒序', () => {
@@ -114,4 +135,31 @@ test('部分附件尚未同步时不阻断后续图片和正文', async () => {
   assert.equal(record.media[1].preview, 'b-preview.jpg');
   assert.equal(record.media[2].original, 'c.png');
   assert.equal(record.text, '正文');
+});
+
+test('无日记时仍能直接记录，翻页返回能加载第 13 篇记录', async () => {
+  const mod = {};
+  runInNewContext(readFileSync('src/diary/feed.js', 'utf8'), {
+    module: mod, require: () => ({ setIcon() {}, shore() {}, companion() {} })
+  });
+  const clicks = new Map();
+  const node = {
+    isConnected: true, parentElement: {}, classList: { add() {} }, setAttribute() {},
+    createDiv: () => node, createEl: () => node, createSpan: () => node
+  };
+  let mode;
+  const args = { root: node, files: [], style: 0, zh: true, date: '2026-12-27',
+    button(parent, icon, label, click) { clicks.set(label, click); return node; },
+    write: target => { mode = target; }, readEntry: async () => ({ media: [] }) };
+  const empty = mod.exports.renderFeed(args);
+  await empty.loaded.then(() => {});
+  clicks.get('写日记')();
+  assert.equal(mode, 'text');
+  clicks.get('添加照片或视频')();
+  assert.equal(mode, 'photo');
+  const files = Array.from({ length: 14 }, (_,i) => ({ basename: '2026-12-27 1234' + (20+i) }));
+  await mod.exports.renderFeed({ ...args, files }).loaded;
+  assert.equal(clicks.has(files[12].basename), false);
+  await mod.exports.renderFeed({ ...args, files, limit: 24 }).loaded;
+  assert.equal(clicks.has(files[12].basename), true);
 });
