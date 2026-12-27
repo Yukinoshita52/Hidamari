@@ -98,7 +98,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 .hidamari-photo-actions input[hidden] { display: none; }
 
 /* Diary */
-.modal.hidamari-diary {
+:is(.modal, .hd-home).hidamari-diary {
   --hd-ink: #265f58;
   --hd-paper: #fbfcf8;
   --hd-soft: #eaf2ec;
@@ -110,19 +110,19 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   color: var(--text-normal);
   overflow: hidden;
 }
-.theme-dark .modal.hidamari-diary {
+.theme-dark :is(.modal, .hd-home).hidamari-diary {
   --hd-ink: #a8d8cb;
   --hd-paper: #172526;
   --hd-soft: #233839;
   --hd-hint: #aac1be;
 }
-.modal.hidamari-diary > .modal-header-button,
-.modal.hidamari-diary > .modal-header,
-.modal.hidamari-diary > .modal-close-button,
+:is(.modal, .hd-home).hidamari-diary > .modal-header-button,
+:is(.modal, .hd-home).hidamari-diary > .modal-header,
+:is(.modal, .hd-home).hidamari-diary > .modal-close-button,
 .hidamari-diary .hd-toolbar input[hidden],
 .hidamari-diary .hd-gallery:empty,
 .hidamari-diary .hd-moods[hidden] { display: none; }
-.hidamari-diary .modal-content {
+.hidamari-diary .modal-content, .hidamari-diary .hd-editor {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -140,7 +140,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 }
 .hidamari-diary .hd-header { justify-content: space-between; }
 .hidamari-diary .hd-header .hd-status { color: var(--hd-hint); font-size: var(--font-ui-small); }
-.modal.hidamari-diary button {
+:is(.modal, .hd-home).hidamari-diary button {
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -157,16 +157,16 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   color: var(--hd-ink);
   font-size: var(--font-ui-small);
 }
-.modal.hidamari-diary button span { display: inline-flex; }
-.modal.hidamari-diary button:is(:hover, [aria-pressed="true"]) { background: var(--hd-soft); }
-.modal.hidamari-diary .hd-save {
+:is(.modal, .hd-home).hidamari-diary button span { display: inline-flex; }
+:is(.modal, .hd-home).hidamari-diary button:is(:hover, [aria-pressed="true"]) { background: var(--hd-soft); }
+:is(.modal, .hd-home).hidamari-diary .hd-save {
   background: var(--hd-ink);
   color: var(--hd-paper);
   padding-inline: 16px;
   border-radius: 22px;
 }
-.modal.hidamari-diary .hd-save:hover { background: var(--hd-ink); }
-.modal.hidamari-diary button:disabled { opacity: 0.48; }
+:is(.modal, .hd-home).hidamari-diary .hd-save:hover { background: var(--hd-ink); }
+:is(.modal, .hd-home).hidamari-diary button:disabled { opacity: 0.48; }
 .hidamari-diary .hd-page {
   display: flex;
   min-height: 0;
@@ -231,7 +231,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 }
 .hidamari-diary .hd-tile > span { max-width: 94%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .hidamari-diary .hd-tile img { width: 100%; height: 100%; object-fit: cover; }
-.modal.hidamari-diary .hd-tile button {
+:is(.modal, .hd-home).hidamari-diary .hd-tile button {
   position: absolute;
   right: 0;
   top: 0;
@@ -239,7 +239,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   background: transparent;
 }
 .hidamari-diary .hd-tile button span { background: rgb(0 0 0 / 60%); padding: 4px; border-radius: 50%; }
-.modal.hidamari-diary textarea.hd-text {
+:is(.modal, .hd-home).hidamari-diary textarea.hd-text {
   background: transparent;
   flex: 1;
   min-height: 100px;
@@ -259,7 +259,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   border-top: 1px solid var(--background-modifier-border);
   padding: 6px 8px max(8px, env(safe-area-inset-bottom));
 }
-.is-phone .modal.hidamari-diary { width: 100%; height: 100%; }
+.is-phone :is(.modal, .hd-home).hidamari-diary { width: 100%; height: 100%; }
 @media (max-height: 540px) {
   .hidamari-diary .hd-banner { padding: 0 0 6px; margin-bottom: 8px; }
   .hidamari-diary .hd-day { font-size: 36px; }
@@ -277,7 +277,7 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
 }
 .hidamari-diary .hd-choice button { flex-shrink: 0; padding-inline: 5px; }
 @media (max-width: 360px) {
-  .modal.hidamari-diary .hd-toolbar button { padding-inline: 6px; gap: 4px; }
+  :is(.modal, .hd-home).hidamari-diary .hd-toolbar button { padding-inline: 6px; gap: 4px; }
   .hidamari-diary .hd-scenery { width: 32%; }
 }
 .hidamari-diary .hd-hint {
@@ -287,3 +287,97 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   padding: 4px 12px 8px;
 }
 .hidamari-diary .hd-missing { color: var(--text-error); }
+
+/* Leave room for the native iPhone bars without hiding Obsidian navigation. */
+.is-phone .workspace-leaf-content[data-type="hidamari-journal"] .view-content.hd-home {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: calc(max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px)) + 46px)
+    0 calc(max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 62px);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.hd-home.hidamari-diary .hd-toolbar { padding: 8px 10px; }
+.hd-home.hidamari-diary .hd-toolbar button {
+  flex-direction: column;
+  gap: 5px;
+  height: 54px;
+  min-width: 50px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.hd-home.hidamari-diary .hd-toolbar button:first-of-type {
+  background: var(--hd-ink);
+  color: var(--hd-paper);
+  min-width: 86px;
+}
+.hd-home.hidamari-diary .hd-header { padding: 4px 12px; }
+.hd-home.hidamari-diary .hd-header button { padding-inline: 10px; }
+.hd-home .hd-status { text-align: center; }
+.hd-home .hd-review {
+  padding: 6px 22px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.hd-home .hd-review h2 { margin: 12px 0; color: var(--hd-ink); }
+.hd-home.hidamari-diary .hd-row {
+  width: 100%;
+  height: 62px;
+  gap: 14px;
+  justify-content: flex-start;
+  border-bottom: 1px solid var(--background-modifier-border);
+  border-radius: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.hd-home .hd-row span:last-child { margin-left: auto; }
+.hd-home .hd-stamp { color: var(--hd-hint); font-size: 14px; line-height: 44px; }
+.hd-home .hd-open-note { float: right; }
+.hd-home .hd-prose { white-space: pre-wrap; line-height: 1.85; overflow-wrap: anywhere; }
+.hd-home .hd-review figure { position: relative; margin: 18px 0; clear: both; }
+.hd-home .hd-review :is(img, video) { display: block; width: 100%; height: auto; border-radius: 12px; }
+.hd-home .hd-review figcaption { margin-top: 7px; font-size: 12px; color: var(--hd-hint); overflow-wrap: anywhere; }
+.hidamari-diary .hd-format, .hidamari-diary .hd-preview-label {
+  position: absolute;
+  left: 4px;
+  background: rgb(0 0 0 / 68%);
+  color: white;
+  border-radius: 6px;
+  padding: 2px 5px;
+  font-size: 10px;
+  line-height: 1.6;
+  pointer-events: none;
+}
+.hidamari-diary .hd-format { bottom: 5px; }
+.hidamari-diary .hd-preview-label { top: 6px; }
+.is-phone .workspace > button.hd-shortcut:not([hidden]) {
+  position: absolute;
+  right: 16px;
+  bottom: calc(max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 70px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: #265f58;
+  color: #fbfcf8;
+  box-shadow: var(--shadow-s);
+}
+.hd-shortcut span { display: inline-flex; }
+.is-phone .workspace > button.hd-shortcut[hidden],
+.is-phone .workspace:has(.cm-focused, textarea:focus, input:focus) > button.hd-shortcut:not([hidden]) { display: none; }
+.hd-home .hd-hint { padding-bottom: 2px; }
+.hd-home .hd-privacy {
+  font-size: 12px;
+  color: var(--hd-hint);
+  text-align: center;
+  padding: 0 12px 6px;
+}
+.hd-home .hd-editor:has(.hd-text:focus) :is(.hd-hint, .hd-privacy) { display: none; }
