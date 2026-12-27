@@ -11,7 +11,10 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
     target: 'es2020', external: modules, write: false
   });
   const code = outputFiles[0].text;
-  assert.doesNotMatch(code, /github\.com|yuki-workbench-v[12]|requestUrl|\bfetch\s*\(|\bsetInterval\s*\(/i);
+  assert.doesNotMatch(code, /api\.github\.com|yuki-workbench-v[12]|\bfetch\s*\(|\bsetInterval\s*\(/i);
+  assert.equal((code.match(/requestUrl\s*\(/g) || []).length, 1);
+  assert.ok(code.includes('https://tile.openstreetmap.org/'));
+  let network = 0;
 
   const commands = [], extensions = [], cleanup = [], tabs = [];
   let saved = null, refreshes = 0, fail = false;
@@ -25,29 +28,33 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
     app = {
       workspace: { containerEl: { ownerDocument }, iterateAllLeaves() {}, updateOptions() { refreshes++; }, onLayoutReady() {}, on() {} },
       vault: { on() {} },
-      metadataCache: {}
+      metadataCache: { on() {} }
     };
     addSettingTab(t) { tabs.push(t); }
     async loadData() { return saved; }
     async saveData(data) { if (fail) throw Error('disk'); saved = structuredClone(data); }
     register(fn) { cleanup.push(fn); }
     registerEvent() {}
+    registerDomEvent() {}
     registerEditorExtension(extension) { extensions.push(extension); }
+    registerView(type) { assert.equal(type, 'hidamari-home'); }
+    registerObsidianProtocolHandler(id) { assert.equal(id, 'hidamari'); }
     addRibbonIcon(icon, name, open) { this.openDiary = open; }
     addCommand(command) { commands.push(command); }
   }
   const editorInfoField = StateField.define({ create: () => null, update: value => value });
   const entry = { exports: {} };
   runInNewContext(code, {
-    module: entry,
+    module: entry, clearTimeout, setTimeout,
     require(id) {
       assert.ok(modules.includes(id));
-      return id === 'obsidian' ? { Plugin, PluginSettingTab: class {}, Notice: class {}, editorInfoField, Platform: { isMacOS: true } } : require(id);
+      return id === 'obsidian' ? { Plugin, ItemView: class {}, PluginSettingTab: class {}, Notice: class {}, requestUrl() { network++; }, editorInfoField, Platform: { isMacOS: true } } : require(id);
     }
   });
   const plugin = new entry.exports();
   await plugin.onload();
-  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward', 'insert-original', 'write-diary']);
+  assert.deepEqual(commands.map(c => c.id).sort(), ['atlas', 'cursor-back', 'cursor-forward', 'home', 'insert-original', 'write-diary']);
+  assert.equal(network, 0);
   assert.equal(typeof plugin.synchronize, 'undefined');
 
   for (const [extension, expected] of [['md', '- [ ] '], ['txt', '[] ']]) {

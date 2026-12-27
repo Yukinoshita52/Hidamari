@@ -6,6 +6,7 @@ await mkdir(outDir, { recursive: true });
 await build({
   entryPoints: ['src/main.js'],
   bundle: true,
+  minify: true,
   platform: 'browser',
   format: 'cjs',
   external: ['obsidian', '@codemirror/state', '@codemirror/view', '@codemirror/language'],

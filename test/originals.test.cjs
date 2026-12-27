@@ -133,3 +133,21 @@ test('图库直接写入 JPEG，文件名缺失或错误时仍按文件头识别
     assert.equal(result.markdown, '![[' + result.original + ']]');
   }
 });
+
+test('日记媒体只用英文目录和文件名，原始字节和同名文件均保留', async () => {
+  const { app, saved } = fixture();
+  const folders = new Set();
+  Object.assign(app.vault, {
+    getFolderByPath: path => folders.has(path), createFolder: async path => folders.add(path),
+    getAbstractFileByPath: path => saved.has(path)
+  });
+  const add = (name, data) => importPhoto(app, 'Hidamari/Entries/test.md', file(name, data), async () => jpeg, () => true, true, true);
+  const still = await add('河边.HEIC', heic);
+  assert.match(still.original, /^Hidamari\/Media\/Photo-\d+\.heic$/);
+  assert.equal(still.preview, still.original.replace('.heic', '-preview.jpg'));
+  assert.deepEqual(saved.get(still.original), heic);
+  assert.deepEqual(saved.get(still.preview), jpeg);
+  assert.match((await add('夕方.mov', mov)).original, /^Hidamari\/Media\/Video-\d+\.mov$/);
+  assert.equal((await add('a.jpg', jpeg)).original, 'Hidamari/Media/a.jpg');
+  assert.equal((await add('a.jpg', jpeg)).original, 'Hidamari/Media/a 1.jpg');
+});

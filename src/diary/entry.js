@@ -1,6 +1,25 @@
-const folder = '日记';
+const mediaType = /\.(?:heic|heif|livp|png|jpe?g|mov|mp4|m4v|webp|gif|avif|webm|mkv|3gp|bmp|tiff?)$/i;
+const videoType = /\.(?:mov|mp4|m4v|webm|mkv|3gp)$/i;
+const pendingKey = 'yuki-workbench:pending-media-v1';
+const folder = 'Hidamari/Entries';
 const draftKey = 'yuki-workbench:diary-draft-v1';
 const pad = n => String(n).padStart(2, '0');
+
+function resolveLink(app, from, value) {
+  const link = value.split('#')[0];
+  if (!link) return null;
+  const file = app.metadataCache.getFirstLinkpathDest(link, from);
+  if (file || !link.includes('%')) return file;
+  try { return app.metadataCache.getFirstLinkpathDest(decodeURIComponent(link), from); }
+  catch { return null; }
+}
+
+function entries(vault) {
+  const files = vault.getFolderByPath ? vault.getFolderByPath('Hidamari/Entries')?.children || [] : vault.getMarkdownFiles();
+  return files
+    .filter(file => /^Hidamari\/Entries\/\d{4}-\d\d-\d\d \d{6}(?: \(\d+\))?\.md$/.test(file.path))
+    .sort((a, b) => b.basename.slice(0, 17).localeCompare(a.basename.slice(0, 17)) || b.stat.ctime - a.stat.ctime);
+}
 
 function newEntry(now) {
   return {
@@ -35,18 +54,25 @@ function mediaMarkdown(app, source, item, zh) {
 async function saveEntry(app, entry, zh) {
   if (!hasContent(entry)) throw Error('Empty entry');
   const base = entryPath(entry);
-  if (!app.vault.getAbstractFileByPath(folder)) await app.vault.createFolder(folder);
+  for (const dir of ['Hidamari', folder]) {
+    if (!app.vault.getAbstractFileByPath(dir)) await app.vault.createFolder(dir);
+  }
   let path = base;
   for (let i = 2; app.vault.getAbstractFileByPath(path); i++) {
     path = base.slice(0, -3) + ' (' + i + ').md';
   }
-  const body = entry.media.map(item => mediaMarkdown(app, path, item, zh));
+  const { copyDraftMedia } = require('../atlas/migrate');
+  const media = [];
+  for (const item of entry.media) media.push(await copyDraftMedia(app.vault, item));
+  const body = media.map(item => mediaMarkdown(app, path, item, zh));
   if (entry.text.trim()) body.push(entry.text);
   // 日期是用户选择的记录日期，不能替代照片的拍摄时间。
   const fields = ['---', 'date: ' + entry.date, 'time: "' + entry.time + '"'];
   if (entry.mood) fields.push('mood: ' + JSON.stringify(entry.mood));
   fields.push('---', '');
-  return app.vault.create(path, fields.join('\n') + '\n' + body.join('\n\n') + '\n');
+  const saved = await app.vault.create(path, fields.join('\n') + '\n' + body.join('\n\n') + '\n');
+  entry.media = media;
+  return saved;
 }
 
 function loadDraft(app, now) {
@@ -66,4 +92,4 @@ function keepDraft(app, entry) {
   return true;
 }
 
-module.exports = { newEntry, hasContent, entryPath, saveEntry, loadDraft, keepDraft };
+module.exports = { resolveLink, mediaType, videoType, pendingKey, entries, newEntry, hasContent, entryPath, saveEntry, loadDraft, keepDraft };
