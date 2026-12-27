@@ -1,0 +1,112 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { identify, filename, liveStill, importPhoto } = require('../src/editor/originals');
+
+const heic = Uint8Array.from([0, 0, 0, 16, ...Buffer.from('ftypheic'), 0, 0, 0, 0, 18, 253]).buffer;
+const jpeg = Uint8Array.from([255, 216, 255, 225, 3, 4, 255, 217]).buffer;
+const mov = Uint8Array.from([0, 0, 0, 16, ...Buffer.from('ftypqt  '), 0, 0, 0, 0]).buffer;
+const file = (name, data) => ({ name, size: data.byteLength, arrayBuffer: async () => data.slice(0) });
+
+function archive(data) {
+  const bytes = new Uint8Array(30 + data.byteLength);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, 0x04034b50, true);
+  view.setUint32(18, data.byteLength, true);
+  view.setUint32(22, data.byteLength, true);
+  bytes.set(new Uint8Array(data), 30);
+  return bytes.buffer;
+}
+
+function fixture() {
+  const saved = new Map();
+  const app = {
+    fileManager: {
+      async getAvailablePathForAttachment(name, source) {
+        assert.equal(source, '日记.md');
+        return '附件/' + (saved.has('附件/' + name) ? '2-' : '') + name;
+      },
+      generateMarkdownLink: (target, source, alias, label) => '[[' + target.path + (label ? '|' + label : '') + ']]'
+    },
+    vault: {
+      async createBinary(path, data) {
+        assert.equal(saved.has(path), false);
+        saved.set(path, data.slice(0));
+        return { path, basename: path.split('/').pop().split('.')[0] };
+      },
+      async readBinary(target) { return saved.get(target.path).slice(0); }
+    }
+  };
+  const run = (input, album = true, preview = async () => jpeg, valid = () => true) =>
+    importPhoto(app, '日记.md', input, album, preview, valid, true);
+  return { app, run, saved };
+}
+
+test('相册按文件头验证 HEIC，拒绝系统转出的 JPEG 和伪装的扩展名', async () => {
+  const { run, saved } = fixture();
+  for (const bytes of [jpeg, mov, new ArrayBuffer(2)]) {
+    assert.equal((await run(file('a.HEIC', bytes))).error, 'transcoded');
+  }
+  assert.equal(saved.size, 0);
+  assert.equal(identify('a.jpeg', heic, true), 'heic');
+  assert.doesNotMatch(filename('../a/b[#].heic', 'heic'), /[\/#[\]]/);
+});
+
+test('保存原片并回读校验，预览分开生成，重名不覆盖', async () => {
+  const { saved, run } = fixture();
+  const item = file('IMG_1100.HEIC', heic);
+  const first = await run(item);
+  assert.equal(first.markdown, '![[附件/IMG_1100-preview.jpg]]\n[[附件/IMG_1100.heic|原片]]');
+  assert.deepEqual(saved.get('附件/IMG_1100.heic'), heic);
+  assert.deepEqual(saved.get('附件/IMG_1100-preview.jpg'), jpeg);
+  assert.match((await run(item)).markdown, /2-IMG_1100.heic/);
+  assert.equal(saved.size, 4);
+});
+
+test('文件模式原样保留 JPEG、MOV 与实况包，静态预览不改变包', async () => {
+  const { saved, run } = fixture();
+  const live = archive(heic);
+  for (const [name, bytes] of [['a.jpeg', jpeg], ['a.mov', mov], ['a.livp', live]]) {
+    const result = await run(file(name, bytes), false, async still => {
+      assert.deepEqual(still, new Uint8Array(heic));
+      return jpeg;
+    });
+    assert.ok(result.markdown.includes(name));
+    assert.deepEqual(saved.get('附件/' + name), bytes);
+  }
+  assert.equal(liveStill(live.slice(0, 35)), null);
+  const compressed = archive(heic);
+  new DataView(compressed).setUint16(8, 8, true);
+  assert.equal(liveStill(compressed), null);
+});
+
+test('解码失败仍可链接原件，校验失败不插入', async () => {
+  const { app, run, saved } = fixture();
+  const image = file('a.heic', heic);
+  const result = await run(image, true, async () => { throw Error('unsupported'); });
+  assert.equal(result.markdown, '[[附件/a.heic|原片]]');
+  assert.equal(result.noPreview, true);
+  assert.equal(saved.size, 1);
+  app.vault.readBinary = async () => new ArrayBuffer(heic.byteLength);
+  await assert.rejects(run(image), /content mismatch/);
+});
+
+test('文件过大、笔记已切换或取消时不创建附件', async () => {
+  const { saved, run } = fixture();
+  assert.equal((await run({ size: 128 * 1024 * 1024 + 1 })).error, 'size');
+  assert.equal((await run(file('a.heic', heic), true, null, () => false)).error, 'changed');
+  assert.equal(saved.size, 0);
+});
+
+test('分配附件路径期间取消，不再创建原件或预览', async () => {
+  for (const cancelAt of [1, 2]) {
+    const { app, saved, run } = fixture();
+    let step = 0;
+    app.fileManager.getAvailablePathForAttachment = async name => {
+      step++;
+      return name;
+    };
+    const result = await run(file('照片.heic', heic), true, async () => jpeg, () => step < cancelAt);
+    assert.equal(result.error, 'changed');
+    assert.equal(saved.size, cancelAt - 1);
+  }
+});

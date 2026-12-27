@@ -46,7 +46,7 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   });
   const plugin = new entry.exports();
   await plugin.onload();
-  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward']);
+  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward', 'insert-original']);
   assert.equal(typeof plugin.synchronize, 'undefined');
 
   for (const [extension, expected] of [['md', '- [ ] '], ['txt', '[] ']]) {
@@ -57,7 +57,7 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   }
   assert.equal(tabs.length, 1);
   const rows = tabs[0].getSettingDefinitions();
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 13);
   assert.deepEqual([...classes], ['hidamari-gap-1', 'hidamari-reading', 'hidamari-width-50', 'hidamari-constrain']);
   const toggles = [], dropdowns = [];
   for (const row of rows) row.render({ addToggle(fn) {
@@ -99,7 +99,7 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   await Promise.all(toggles.slice(2).map(t => t.change(false)));
   assert.equal(commands[0].checkCallback(true), false);
   assert.deepEqual(saved.editor, { todo: true, quote: false, spacing: false, drag: false, history: false,
-    paragraphs: false, gap: '0.75', reading: false, images: false, width: '33', handles: false, constrain: false });
+    smoothScroll: false, paragraphs: false, gap: '0.75', reading: false, images: false, width: '33', handles: false, constrain: false });
   assert.equal(classes.size, 0);
   fail = true;
   await toggles[0].change(false);
