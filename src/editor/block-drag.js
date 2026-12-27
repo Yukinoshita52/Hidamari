@@ -52,7 +52,7 @@ function blockDrag(metadataCache, isMarkdown) {
       view.dom.append(this.grip, this.marker);
       this.clear();
 
-      listen(view.dom, 'pointermove', e => { if (!this.drag) this.pointerMove(e); });
+      listen(view.dom, 'pointermove', e => { if (!this.drag && e.pointerType !== 'touch') this.pointerMove(e); });
       listen(this.win, 'pointermove', e => {
         if (!this.drag || e.pointerId !== this.drag.pointerId) return;
         if (!e.buttons) { this.clear(); return; }
@@ -69,7 +69,8 @@ function blockDrag(metadataCache, isMarkdown) {
       listen(this.win, 'blur', () => this.clear());
       listen(this.win, 'keydown', e => { if (e.key === 'Escape' && this.drag) this.clear(); });
       listen(view.scrollDOM, 'scroll', () => {
-        if (!this.drag && this.point && this.blocks && this.indexDoc === view.state.doc) this.hover();
+        if (!this.drag && this.touch) this.clear();
+        else if (!this.drag && this.point && this.blocks && this.indexDoc === view.state.doc) this.hover();
       });
       listen(view.dom, 'pointerup', e => {
         if (e.pointerType === 'touch' && !this.drag && view.contentDOM.contains(e.target)) this.pointerMove(e);
@@ -89,6 +90,7 @@ function blockDrag(metadataCache, isMarkdown) {
 
     pointerMove(e) {
       if (!e.isPrimary) return;
+      this.touch = e.pointerType === 'touch';
       this.point = { x: e.clientX, y: e.clientY };
       if (e.buttons || e.target === this.grip) return;
       if (!isMarkdown(this.view.state) || this.view.state.readOnly) { this.clear(); return; }

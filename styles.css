@@ -88,3 +88,11 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   .hidamari-image-tools button { min-width: 40px; height: 44px; }
   .hidamari-image-grip:not([hidden]) { width: 44px; height: 48px; }
 }
+
+.hidamari-photo-actions:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-3);
+}
+.hidamari-photo-actions button { min-height: 44px; }
+.hidamari-photo-actions input[hidden] { display: none; }

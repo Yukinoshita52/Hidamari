@@ -1,4 +1,4 @@
-const { Plugin, PluginSettingTab, Setting, Notice, editorInfoField, getLanguage } = require('obsidian');
+const { Platform, Plugin, PluginSettingTab, Setting, Notice, editorInfoField, getLanguage } = require('obsidian');
 const { blockDrag } = require('./editor/block-drag');
 const { registerCursorHistory } = require('./editor/cursor-history');
 const { todoExtension } = require('./editor/todo');
@@ -8,12 +8,16 @@ const { mixedSpacing } = require('./editor/mixed-spacing');
 const { registerLayout, gaps, widths } = require('./editor/layout');
 const { imageControls } = require('./editor/images');
 
+const { registerPhotos } = require('./editor/photo-picker');
+const { mobileScroll } = require('./editor/scroll');
+
 const options = [
   ['todo', '自动创建待办', '输入 [] 或 【】 后按空格，生成待办。', 'Create tasks', 'Press Space after [] or 【】 to create a task.'],
   ['quote', '快速输入引用', '在行首输入 > 或 》 后按空格，生成引用。', 'Start quotes', 'Press Space after > or 》 at the start of a line.'],
   ['spacing', '中英文自动间距', '输入时在汉字和英文字母之间加空格，粘贴时保留原文。', 'Space Chinese and English text', 'Add spaces as you type. Pasted text stays unchanged.'],
   ['drag', '拖动文本块', '拖动左侧手柄，调整段落、列表或标题的位置。', 'Drag blocks', 'Move paragraphs, list items and headings using the handle on the left.'],
   ['history', '光标历史导航', '用「光标后退」和「光标前进」跨笔记跳转。关闭会清空位置记录。', 'Cursor history', 'Jump between edits across notes. Turning this off clears the history.'],
+  ['smoothScroll', '移动端滚动优化', '提前渲染短图文笔记，减少快速滑动时的空白。', 'Mobile scrolling', 'Render short photo notes ahead of time to reduce gaps when scrolling.'],
   ['paragraphs', '段落间距', '在连续的正文行之间留白，自动折行不受影响。', 'Paragraph spacing', 'Space consecutive lines of prose without affecting wrapped text.'],
   ['gap', '额外间距', '以当前正文字号为单位。', 'Extra spacing', 'Relative to the text size.', gaps, '0.5', 'em'],
   ['reading', '阅读模式段落间距', '在阅读模式下也为单次换行增加间距。', 'Space lines in reading view', 'Apply spacing to single line breaks in reading view.'],
@@ -86,12 +90,14 @@ module.exports = class Hidamari extends Plugin {
       if (todo || quote) this.extensions.push(todoExtension(isMarkdown, todo, quote));
       if (quote) this.extensions.push(this.features.quote);
       if (spacing) this.extensions.push(this.features.spacing);
+      if (Platform.isMobile && this.preferences.smoothScroll) this.extensions.push(mobileScroll(isMarkdown));
       if (drag) this.extensions.push(this.features.drag);
       if (images) this.extensions.push(imageControls(isMarkdown, handles, chinese()));
     };
     this.configure();
     this.registerEditorExtension(this.extensions);
     this.setHistory = registerCursorHistory(this, this.preferences.history);
+    registerPhotos(this, chinese());
     this.addSettingTab(new EditorSettings(this));
   }
 
