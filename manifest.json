@@ -1,7 +1,7 @@
 {
   "id": "yuki-workbench",
   "name": "Hidamari",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "minAppVersion": "1.7.2",
   "description": "Write a diary with photos, video, and local drafts. Import originals, resize images, format text, move blocks, and return to past edits.",
   "author": "Yukinoshita52",
