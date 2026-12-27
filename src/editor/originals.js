@@ -1,4 +1,4 @@
-const photoTypes = new Set(['heic', 'heif', 'jpeg', 'jpg', 'png', 'livp', 'mov']);
+const photoTypes = new Set(['heic', 'heif', 'jpeg', 'jpg', 'png', 'livp', 'mov', 'mp4']);
 const ascii = (bytes, from, length) => String.fromCharCode(...bytes.subarray(from, from + length));
 
 function heic(bytes) {
@@ -19,7 +19,7 @@ function identify(name, data, album) {
   if (/^jpe?g$/.test(ext) && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return ext;
   if (ext === 'png' && ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return ext;
   if (ext === 'livp' && ascii(bytes, 0, 4) === 'PK\x03\x04') return ext;
-  if (ext === 'mov' && ascii(bytes, 4, 4) === 'ftyp') return ext;
+  if ((ext === 'mov' || ext === 'mp4') && ascii(bytes, 4, 4) === 'ftyp') return ext;
   return null;
 }
 
@@ -72,9 +72,9 @@ async function importPhoto(app, source, file, album, preview, valid, zh) {
   const original = await saveOriginal(app, source, name, data, valid);
   if (!original || !valid()) return { error: 'changed' };
   const link = (target, label) => app.fileManager.generateMarkdownLink(target, source, '', label).replace(/^!/, '');
-  if (type === 'mov') return { markdown: link(original, zh ? '实况视频' : 'Video') };
-  if (type !== 'heic' && type !== 'livp') return { markdown: '!' + link(original) };
-  const result = { markdown: link(original, zh ? '原片' : 'Original'), noPreview: true };
+  if (type === 'mov' || type === 'mp4') return { original: original.path, markdown: link(original, zh ? '视频' : 'Video') };
+  if (type !== 'heic' && type !== 'livp') return { original: original.path, markdown: '!' + link(original) };
+  const result = { original: original.path, markdown: link(original, zh ? '原片' : 'Original'), noPreview: true };
   try {
     const still = type === 'livp' ? liveStill(data) : new Uint8Array(data);
     if (!still || !valid()) return result;
@@ -84,7 +84,7 @@ async function importPhoto(app, source, file, album, preview, valid, zh) {
     const path = await app.fileManager.getAvailablePathForAttachment(previewName, source);
     if (!valid()) return { error: 'changed' };
     const thumbnail = await app.vault.createBinary(path, jpeg);
-    return { markdown: '!' + link(thumbnail) + '\n' + result.markdown };
+    return { original: original.path, preview: thumbnail.path, markdown: '!' + link(thumbnail) + '\n' + result.markdown };
   } catch {
     return result;
   }
