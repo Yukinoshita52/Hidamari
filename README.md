@@ -1,6 +1,6 @@
 # Hidamari
 
-[简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [产品理念 · 只管生活，慢慢回忆](PHILOSOPHY.md)
 
 Hidamari is an offline Markdown editing plugin for Obsidian. It helps you create tasks and quotes, space Chinese and English text, rearrange blocks, and return to earlier cursor positions across notes.
 

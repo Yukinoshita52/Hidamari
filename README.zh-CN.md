@@ -1,6 +1,6 @@
 # Hidamari
 
-[English](README.md)
+[English](README.md) · [产品理念 · 只管生活，慢慢回忆](PHILOSOPHY.md)
 
 Hidamari 是一款可离线使用的 Obsidian Markdown 编辑插件。你可以快速输入待办和引用，自动补齐中英文间的空格，拖动文本块调整顺序，也可以跨笔记回到之前的光标位置。
 
