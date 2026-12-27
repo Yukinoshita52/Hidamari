@@ -20,19 +20,48 @@ function dateParts(value, zh) {
     date.toLocaleDateString(locale, { weekday: 'long' })];
 }
 
+function artwork(parent, style) {
+  if (style === 2) companion(parent);
+  else if (style === 0) shore(parent);
+  else setIcon(parent, 'aperture');
+}
+
 function renderFeed({ app, root, zh, button, files, readEntry, date, draft, write, review, style, switchStyle, limit = 12 }) {
   const t = (cn, en) => zh ? cn : en;
   const top = root.createDiv({ cls: 'hd-mast' });
   top.createEl('h1', { text: t('日记', 'Journal') });
-  const skin = button(top, 'palette', styles[style][zh ? 1 : 2], switchStyle);
-  skin.setAttribute('aria-label', t('切换风格', 'Change style'));
+  const title = t('主题选择', 'Themes');
+  const choices = root.createDiv({ cls: 'hd-themes', attr: { role: 'group', 'aria-label': title } });
+  choices.hidden = true;
+  const skin = button(top, 'palette', title, () => {
+    if (!choices.childElementCount) {
+      styles.forEach(([key, cn, en], i) => {
+        const pick = button(choices, null, t(cn, en), () => {
+          hideChoices();
+          if (i !== style) switchStyle(i);
+        }, true);
+        pick.classList.add('hd-theme');
+        pick.dataset.theme = key;
+        pick.setAttribute('aria-pressed', String(i === style));
+        artwork(pick.createSpan({ cls: 'hd-swatch' }), i);
+        const caption = pick.createSpan({ cls: 'hd-theme-name' });
+        if (i === style) setIcon(caption.createSpan(), 'check');
+        caption.createSpan({ text: t(cn, en) });
+      });
+    }
+    choices.hidden = !choices.hidden;
+    skin.setAttribute('aria-expanded', String(!choices.hidden));
+  });
+  function hideChoices() {
+    choices.hidden = true;
+    skin.setAttribute('aria-expanded', 'false');
+  }
+  skin.setAttribute('aria-expanded', 'false');
   skin.classList.add('hd-style-switch');
   const stream = root.createDiv({ cls: 'hd-stream' });
   const cover = stream.createDiv({ cls: 'hd-cover' });
   const art = cover.createDiv({ cls: 'hd-art' });
-  if (style === 2) companion(art);
-  else if (style === 0) shore(art);
-  else setIcon(art, 'aperture');
+  artwork(art, style);
   const action = draft ? t('继续写', 'Resume') : t('写日记', 'Write');
   const main = button(cover, null, action, () => write('text'), true);
   main.classList.add('hd-start');

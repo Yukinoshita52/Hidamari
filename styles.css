@@ -659,3 +659,41 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   background: linear-gradient(transparent, var(--hd-paper) 94%);
   pointer-events: none;
 }
+
+.hd-shell .hd-themes[hidden] { display: none; }
+.hd-shell .hd-themes:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  flex: none;
+  padding: 0 20px 18px;
+}
+.hd-shell.hidamari-diary .hd-themes button.hd-theme {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  padding: 4px 4px 8px;
+  background: var(--hd-tile);
+  border: 1px solid var(--hd-line);
+  font-size: 12px;
+  color: var(--hd-ink);
+}
+.hd-shell.hidamari-diary .hd-themes .hd-theme[aria-pressed="true"] { border-color: var(--hd-accent); }
+.hd-theme .hd-swatch {
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: clamp(44px, 15vw, 74px);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.hd-theme .hd-swatch svg { width: 100%; height: 100%; }
+.hd-theme[data-theme="sun"] .hd-swatch { background: #ffdeb0; }
+.hd-theme[data-theme="album"] .hd-swatch { background: #405897; color: #e1edff; }
+.hd-theme[data-theme="album"] .hd-swatch svg { width: 55%; stroke-width: 1; }
+.hd-theme[data-theme="friend"] .hd-swatch { background: #ffceaf; }
+.hd-theme[data-theme="friend"] .hd-swatch svg { width: auto; }
+.hd-theme .hd-theme-name { align-items: center; gap: 2px; }
+.hd-theme .hd-theme-name svg { width: 14px; height: 14px; }

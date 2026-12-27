@@ -131,8 +131,8 @@ function registerPhone(plugin, zh, compose, button) {
       const { stream, loaded } = renderFeed({
         app, root, zh, button, files: entries(app.vault), readEntry, date: draft.date,
         draft: hasContent(draft), style, limit: this.limit,
-        switchStyle: () => {
-          style = (style + 1) % styles.length;
+        switchStyle: selected => {
+          style = selected;
           try { app.saveLocalStorage?.(key, styles[style][0]); }
           catch { new Notice(t('本次风格只在当前会话生效。', 'Style changed for this session only.')); }
           this.feed();
