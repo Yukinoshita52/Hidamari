@@ -34,7 +34,7 @@ async function makePreview(doc, bytes) {
 }
 
 const errors = {
-  transcoded: ['已跳过非 HEIC 图片。请选择图库左下角「…」→ 选项 → 全尺寸、当前，或从文件导入原件。', 'No HEIC received. Export the unmodified original from Photos, then choose Files.'],
+  jpeg: ['相册返回 JPEG。HEIC 请用「当前」重选，原生 JPEG 请从文件导入。', 'Photos provided JPEG. Retry with Current for HEIC, or choose Files for original JPEGs.'],
   format: ['已跳过不支持的文件。', 'Unsupported file skipped.'],
   size: ['已跳过空文件或超过 128 MiB 的附件。', 'Empty file or attachment over 128 MiB skipped.'],
   changed: ['编辑位置已变化，已停止插入。已保存的文件保留在附件目录。', 'Editor changed. Import stopped. Saved files remain in the attachment folder.'],
@@ -62,8 +62,8 @@ function registerPhotos(plugin, zh) {
       editor.getValue() === snapshot;
     modal.setTitle(label);
     root.createEl('p', { text: zh ?
-      '相册只接收 HEIC，系统可能已处理过。要保留未修改的原片，请先从「照片」导出，再从「文件」选择。实况照片可选 LIVP 或同时选原片和 MOV。' :
-      'Photos may process selected HEIC images. For exact originals, export unmodified originals and pick them in Files. For Live Photos, select LIVP or both the original and MOV.' });
+      '相册支持 HEIC 和 PNG 截图。要保留未修改的原片，请先从「照片」导出，再从「文件」选择。实况照片可选 LIVP 或同时选原片和 MOV。' :
+      'Photos accepts HEIC and PNG screenshots. For exact originals, export unmodified originals and pick them in Files. For Live Photos, select LIVP or both the original and MOV.' });
     if (Platform.isIosApp) root.createEl('p', { text: zh ? '图库左下角「…」→ 选项 → 全尺寸、当前，可避免自动转换成 JPEG。' :
       'In Photos, choose … → Options → Full Size and Current to avoid automatic conversion.' });
     const actions = root.createDiv({ cls: 'hidamari-photo-actions' });
@@ -111,7 +111,7 @@ function registerPhotos(plugin, zh) {
         new Notice(errors.write[zh ? 0 : 1]);
       });
     }
-    picker(true, zh ? '从相册选择 HEIC' : 'Choose HEIC from Photos');
+    picker(true, zh ? '从相册选择 HEIC 或 PNG' : 'Choose HEIC or PNG from Photos');
     picker(false, zh ? '从文件导入原件' : 'Import from Files');
     modal.onClose = () => { if (current === modal) current = null; };
     modal.open();

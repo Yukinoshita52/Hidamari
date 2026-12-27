@@ -41,10 +41,10 @@ function fixture() {
   return { app, run, saved };
 }
 
-test('相册按文件头验证 HEIC，拒绝系统转出的 JPEG 和伪装的扩展名', async () => {
+test('相册按文件头验证 HEIC，拒绝伪装的扩展名', async () => {
   const { run, saved } = fixture();
   for (const bytes of [jpeg, mov, new ArrayBuffer(2)]) {
-    assert.equal((await run(file('a.HEIC', bytes))).error, 'transcoded');
+    assert.equal((await run(file('a.HEIC', bytes))).error, 'format');
   }
   assert.equal(saved.size, 0);
   assert.equal(identify('a.jpeg', heic, true), 'heic');
@@ -109,4 +109,26 @@ test('分配附件路径期间取消，不再创建原件或预览', async () =>
     assert.equal(result.error, 'changed');
     assert.equal(saved.size, cancelAt - 1);
   }
+});
+
+test('相册直接保留 PNG 截图，按真实文件头识别，写入后字节一致', async () => {
+  const png = Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82]).buffer;
+  const { run, saved } = fixture();
+  assert.equal(identify('无后缀', png, true), 'png');
+  assert.equal(identify('错误.jpeg', png, true), 'png');
+  const result = await run(file('截图.PNG', png), true, () => assert.fail('PNG 不应重新编码'));
+  assert.equal(result.original, '附件/截图.png');
+  assert.equal(result.markdown, '![[附件/截图.png]]');
+  assert.deepEqual(saved.get(result.original), png);
+  assert.equal(saved.size, 1);
+  assert.equal((await run(file('伪装.png', jpeg))).error, 'format');
+});
+
+test('相册 JPEG 在确认前不写入，确认后保留交付字节', async () => {
+  const { run, saved } = fixture();
+  const picture = file('图.JPG', jpeg);
+  assert.equal((await run(picture)).error, 'jpeg');
+  assert.equal(saved.size, 0);
+  const accepted = await run(picture, false);
+  assert.deepEqual(saved.get(accepted.original), jpeg);
 });

@@ -294,7 +294,9 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   height: 100%;
   max-width: none;
   max-height: none;
-  padding: 0 0 calc(max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px)) + 62px);
+  /* Obsidian 已从工作区高度中扣除键盘，底部安全区变量也包含该高度。 */
+  --hd-bottom: max(var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  padding: 0 0 calc(62px + clamp(0px, var(--hd-bottom) - var(--keyboard-height, 0px), 48px));
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -387,3 +389,21 @@ body:is(.hidamari-width-33, .hidamari-width-50, .hidamari-width-75, .hidamari-wi
   padding: 0 12px 6px;
 }
 .hd-home .hd-editor:has(.hd-text:focus) :is(.hd-hint, .hd-privacy) { display: none; }
+
+.hd-home .hd-editor { container: hd-diary / size; }
+@container hd-diary (max-height: 460px) {
+  .hd-home .hd-banner { padding: 0 0 4px; margin-bottom: 6px; }
+  .hd-home .hd-day { font-size: 34px; }
+  .hd-home .hd-scenery { max-width: 82px; }
+  .hd-home .hd-hint, .hd-home .hd-privacy { display: none; }
+  .hd-home .hd-gallery { padding-bottom: 6px; }
+  .hd-home .hd-tile { width: 74px; height: 74px; }
+  .hd-home.hidamari-diary .hd-toolbar { padding-block: 3px; }
+  .hd-home .hd-page:has(.hd-text:focus) :is(.hd-banner, .hd-gallery) { display: none; }
+  .hd-home .hd-moods { flex-wrap: nowrap; overflow-x: auto; flex: none; }
+  .hd-home .hd-moods button { flex: none; }
+}
+@container hd-diary (max-height: 260px) {
+  .hd-home .hd-editor:has(.hd-text:focus) .hd-toolbar { display: none; }
+  .hd-home.hidamari-diary textarea.hd-text { min-height: 44px; }
+}
