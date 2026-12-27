@@ -60,8 +60,8 @@ class EditorSettings extends PluginSettingTab {
     }));
     if (isPhone() && owner.app.saveLocalStorage) rows.unshift({
       name: chinese() ? 'iPhone 日记首页' : 'Diary home on iPhone',
-      desc: chinese() ? '在本机打开仓库时进入日记，并在普通笔记中显示快捷入口。' :
-        'Start in your diary and show a shortcut in notes on this device.',
+      desc: chinese() ? '打开仓库时自动进入 Hidamari，关闭后回到原来的笔记。' :
+        'Open Hidamari when this vault starts on this iPhone.',
       render: row => row.addToggle(toggle => toggle.setValue(enabled(owner.app)).onChange(value => {
         try { owner.phonePreference(value); }
         catch { toggle.setValue(enabled(owner.app)); new Notice(chinese() ? '设置未能保存。' : 'Setting could not be saved.'); }

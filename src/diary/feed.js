@@ -26,9 +26,10 @@ function artwork(parent, style) {
   else setIcon(parent, 'aperture');
 }
 
-function renderFeed({ app, root, zh, button, files, readEntry, date, draft, write, review, style, switchStyle, limit = 12 }) {
+function renderFeed({ app, root, zh, button, files, readEntry, date, draft, write, review, style, switchStyle, atlas, exit, migrate, pending, limit = 12 }) {
   const t = (cn, en) => zh ? cn : en;
   const top = root.createDiv({ cls: 'hd-mast' });
+  if (exit) button(top, 'x', t('关闭', 'Close'), exit, true);
   top.createEl('h1', { text: t('日记', 'Journal') });
   const title = t('主题选择', 'Themes');
   const choices = root.createDiv({ cls: 'hd-themes', attr: { role: 'group', 'aria-label': title } });
@@ -58,6 +59,7 @@ function renderFeed({ app, root, zh, button, files, readEntry, date, draft, writ
   }
   skin.setAttribute('aria-expanded', 'false');
   skin.classList.add('hd-style-switch');
+  if (atlas) button(top, 'globe', t('生活地图', 'Life map'), atlas).classList.add('hd-open-map');
   const stream = root.createDiv({ cls: 'hd-stream' });
   const cover = stream.createDiv({ cls: 'hd-cover' });
   const art = cover.createDiv({ cls: 'hd-art' });
@@ -77,6 +79,9 @@ function renderFeed({ app, root, zh, button, files, readEntry, date, draft, writ
   const quick = button(cover, 'image-plus', t('添加照片或视频', 'Add photos or videos'), () => write('photo'), true);
   quick.classList.add('hd-quick-photo');
 
+  if (migrate && (pending || app.vault.getFolderByPath('日记')?.children.some(f => /^\d{4}-\d\d-\d\d \d{6}(?: \(\d+\))?\.md$/.test(f.name)))) {
+    button(stream, 'folder-input', t('迁移旧日记', 'Move legacy entries'), migrate).classList.add('hd-legacy');
+  }
   if (!files.length) return { stream, loaded: Promise.resolve() };
   const section = stream.createDiv({ cls: 'hd-section' });
   section.createEl('h2', { text: t('近日', 'Recent') });
@@ -105,7 +110,7 @@ function renderFeed({ app, root, zh, button, files, readEntry, date, draft, writ
         const frame = card.createSpan({ cls: 'hd-frame' });
         const preview = first.preview && app.vault.getFileByPath(first.preview);
         const asset = preview || app.vault.getFileByPath(first.original);
-        const video = /\.(mp4|mov)$/i.test(first.original);
+        const video = require('./entry').videoType.test(first.original);
         if (asset && !video && !/\.livp$/i.test(asset.path)) {
           const img = frame.createEl('img', { attr: { loading: 'lazy', alt: '' } });
           img.onerror = () => { img.remove(); setIcon(frame.createSpan(), 'image'); };

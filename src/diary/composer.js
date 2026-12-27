@@ -3,7 +3,7 @@ const { importPhoto } = require('../editor/originals');
 const { makePreview, errors } = require('../editor/photo-picker');
 const { newEntry, hasContent, entryPath, saveEntry, loadDraft, keepDraft } = require('./entry');
 
-const { registerPhone, isPhone, describe, picture } = require('./phone');
+const { registerPhone, describe, picture } = require('./phone');
 
 function landscape(parent) {
   const node = (tag, attrs, container = parent) => {
@@ -241,7 +241,7 @@ function registerDiary(plugin, zh) {
         status.textContent = t('正在导入 ', 'Importing ') + (i + 1) + ' / ' + files.length;
         try {
           const item = await importPhoto(app, entryPath(entry), file,
-            bytes => makePreview(doc, bytes), active, zh);
+            bytes => makePreview(doc, bytes), active, zh, true);
           if (!active()) return;
           if (item.error) warnings.add(item.error);
           if (item.noPreview) warnings.add('preview');
@@ -309,9 +309,8 @@ function registerDiary(plugin, zh) {
     return true;
   }
 
-  const open = isPhone() ? registerPhone(plugin, zh, compose, button) : () => compose();
+  const open = registerPhone(plugin, zh, compose, button);
   plugin.addCommand({ id: 'write-diary', name, icon: 'notebook-pen', callback: open });
-  plugin.addRibbonIcon('notebook-pen', name, open);
   plugin.register(() => current?.close());
 }
 

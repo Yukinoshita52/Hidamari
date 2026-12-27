@@ -47,8 +47,25 @@ function filename(name, type) {
   return (base || 'Photo') + '.' + type;
 }
 
-async function saveOriginal(app, source, name, data, valid) {
-  const path = await app.fileManager.getAvailablePathForAttachment(name, source);
+async function attachmentPath(app, source, name, diary) {
+  if (!diary) return app.fileManager.getAvailablePathForAttachment(name, source);
+  const { vault } = app;
+  for (const folder of ['Hidamari', 'Hidamari/Media']) {
+    if (vault.getFolderByPath(folder)) continue;
+    try { await vault.createFolder(folder); }
+    catch (error) { if (!vault.getFolderByPath(folder)) throw error; }
+  }
+  const base = 'Hidamari/Media/' + name;
+  let path = base;
+  const dot = base.lastIndexOf('.');
+  for (let i = 1; vault.getAbstractFileByPath(path); i++) {
+    path = base.slice(0, dot) + ' ' + i + base.slice(dot);
+  }
+  return path;
+}
+
+async function saveOriginal(app, source, name, data, valid, diary) {
+  const path = await attachmentPath(app, source, name, diary);
   if (!valid()) return null;
   const file = await app.vault.createBinary(path, data);
   const check = new Uint8Array(await app.vault.readBinary(file));
@@ -60,14 +77,16 @@ async function saveOriginal(app, source, name, data, valid) {
   return file;
 }
 
-async function importPhoto(app, source, file, preview, valid, zh) {
+async function importPhoto(app, source, file, preview, valid, zh, diary = false) {
   if (!file.size || file.size > 128 * 1024 * 1024) return { error: 'size' };
   const data = await file.arrayBuffer();
   const type = identify(file.name, data);
   if (!type) return { error: 'format' };
-  const name = filename(file.name, type);
+  const proposed = filename(file.name, type);
+  const name = diary && !/^[A-Za-z0-9_ .()-]+$/.test(proposed) ?
+    (/^(mov|mp4)$/.test(type) ? 'Video-' : 'Photo-') + Date.now() + '.' + type : proposed;
   if (!valid()) return { error: 'changed' };
-  const original = await saveOriginal(app, source, name, data, valid);
+  const original = await saveOriginal(app, source, name, data, valid, diary);
   if (!original || !valid()) return { error: 'changed' };
   const link = (target, label) => app.fileManager.generateMarkdownLink(target, source, '', label).replace(/^!/, '');
   if (type === 'mov' || type === 'mp4') return { original: original.path, markdown: link(original, zh ? '视频' : 'Video') };
@@ -79,7 +98,7 @@ async function importPhoto(app, source, file, preview, valid, zh) {
     const jpeg = await preview(still);
     if (!jpeg || !valid()) return result;
     const previewName = original.basename + '-preview.jpg';
-    const path = await app.fileManager.getAvailablePathForAttachment(previewName, source);
+    const path = await attachmentPath(app, source, previewName, diary);
     if (!valid()) return { error: 'changed' };
     const thumbnail = await app.vault.createBinary(path, jpeg);
     return { original: original.path, preview: thumbnail.path, markdown: '!' + link(thumbnail) + '\n' + result.markdown };

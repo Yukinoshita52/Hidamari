@@ -1,9 +1,9 @@
 {
   "id": "yuki-workbench",
   "name": "Hidamari",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "minAppVersion": "1.7.2",
-  "description": "Write a diary with photos, video, and local drafts. Import originals, resize images, format text, move blocks, and return to past edits.",
+  "description": "Keep a photo diary, explore moments on a globe, connect routes and add reflections. Optional street maps use OpenStreetMap.",
   "author": "Yukinoshita52",
   "isDesktopOnly": false
 }
