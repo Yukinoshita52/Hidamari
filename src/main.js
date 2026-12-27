@@ -13,6 +13,8 @@ const { mobileScroll } = require('./editor/scroll');
 
 const { registerDiary } = require('./diary/composer');
 
+const { isPhone, enabled } = require('./diary/phone');
+
 const options = [
   ['todo', '自动创建待办', '输入 [] 或 【】 后按空格，生成待办。', 'Create tasks', 'Press Space after [] or 【】 to create a task.'],
   ['quote', '快速输入引用', '在行首输入 > 或 》 后按空格，生成引用。', 'Start quotes', 'Press Space after > or 》 at the start of a line.'],
@@ -38,7 +40,7 @@ class EditorSettings extends PluginSettingTab {
 
   getSettingDefinitions() {
     const owner = this.owner;
-    return options.map(([key, zh, hint, en, help, choices, , unit]) => ({
+    const rows = options.map(([key, zh, hint, en, help, choices, , unit]) => ({
       name: chinese() ? zh : en, desc: chinese() ? hint : help,
       render: row => {
         const setup = control => {
@@ -56,6 +58,16 @@ class EditorSettings extends PluginSettingTab {
         else row.addToggle(setup);
       }
     }));
+    if (isPhone() && owner.app.saveLocalStorage) rows.unshift({
+      name: chinese() ? 'iPhone 日记首页' : 'Diary home on iPhone',
+      desc: chinese() ? '在本机打开仓库时进入日记，并在普通笔记中显示快捷入口。' :
+        'Start in your diary and show a shortcut in notes on this device.',
+      render: row => row.addToggle(toggle => toggle.setValue(enabled(owner.app)).onChange(value => {
+        try { owner.phonePreference(value); }
+        catch { toggle.setValue(enabled(owner.app)); new Notice(chinese() ? '设置未能保存。' : 'Setting could not be saved.'); }
+      }))
+    });
+    return rows;
   }
 
   // Fallback for Obsidian versions before 1.13.

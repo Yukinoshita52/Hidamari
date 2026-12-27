@@ -3,6 +3,8 @@ const { importPhoto } = require('../editor/originals');
 const { makePreview, errors } = require('../editor/photo-picker');
 const { newEntry, hasContent, entryPath, saveEntry, loadDraft, keepDraft } = require('./entry');
 
+const { registerPhone, isPhone, describe, picture } = require('./phone');
+
 function landscape(parent) {
   const node = (tag, attrs, container = parent) => {
     const el = parent.ownerDocument.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -37,7 +39,7 @@ function registerDiary(plugin, zh) {
   const name = t('写日记', 'Write a diary entry');
   let current, saving = false, memory;
 
-  function open() {
+  function compose(host) {
     if (current || saving || plugin.stopped) return;
     let entry;
     try {
@@ -46,15 +48,19 @@ function registerDiary(plugin, zh) {
       new Notice(t('无法读取草稿，已保留本地数据。', 'Could not read the draft. Local data was left intact.'));
       return;
     }
-    const modal = new Modal(app);
+    const modal = host || new Modal(app);
     current = modal;
     const root = modal.contentEl, doc = root.ownerDocument;
-    modal.modalEl.classList.add('hidamari-diary');
-    modal.setTitle(name);
+    if (!host) {
+      modal.modalEl.classList.add('hidamari-diary');
+      modal.setTitle(name);
+    }
     let busy = false, pendingCopies = [];
+    let started = hasContent(entry), customDate = !!entry.customDate || started;
     const active = () => current === modal && !plugin.stopped;
     const header = root.createDiv({ cls: 'hd-header' });
-    const back = button(header, 'chevron-left', t('返回', 'Back'), () => modal.close(), true);
+    const back = host ? button(header, 'notebook-tabs', t('笔记', 'Notes'), host.notes) :
+      button(header, 'chevron-left', t('返回', 'Back'), () => modal.close(), true);
     const status = header.createSpan({ cls: 'hd-status', attr: { 'aria-live': 'polite' } });
     const save = button(header, 'check', t('保存', 'Save'), finish);
     save.classList.add('hd-save');
@@ -78,20 +84,27 @@ function registerDiary(plugin, zh) {
     const choice = root.createDiv({ cls: 'hd-choice' });
     choice.hidden = true;
     const question = choice.createSpan();
-    button(choice, null, t('使用', 'Use'), () => {
-      const files = pendingCopies;
-      pendingCopies = [];
-      choice.hidden = true;
-      addMedia(files.map(item => item.file), false, files);
-    });
-    button(choice, null, t('跳过', 'Skip'), () => {
-      pendingCopies = [];
-      choice.hidden = true;
-      refresh();
-    });
+    if (host) {
+      button(choice, null, t('重选', 'Retry'), () => { choice.hidden = true; shortcuts[0].click(); });
+      button(choice, null, t('关闭', 'Close'), () => { choice.hidden = true; });
+    } else {
+      button(choice, null, t('使用', 'Use'), () => {
+        const files = pendingCopies;
+        pendingCopies = [];
+        choice.hidden = true;
+        addMedia(files.map(item => item.file), false, files);
+      });
+      button(choice, null, t('跳过', 'Skip'), () => {
+        pendingCopies = [];
+        choice.hidden = true;
+        refresh();
+      });
+    }
     const moods = root.createDiv({ cls: 'hd-moods' });
     moods.hidden = true;
-    root.createDiv({ cls: 'hd-hint', text: t('选择后即存入附件，原件可能含位置。', 'Files are stored upon selection and may include location.') });
+    root.createDiv({ cls: 'hd-hint', text: host ?
+      t('保留 HEIC 请在图库点「…」→ 选项 → 全尺寸、当前', 'Keep HEIC: Photos → … → Options → Full Size, Current') : t('选择后即存入附件，原件可能含位置。', 'Files are stored upon selection and may include location.') });
+    if (host) root.createDiv({ cls: 'hd-privacy', text: t('选中即存入附件，可能包含位置。', 'Files may contain location and are saved upon selection.') });
     const toolbar = root.createDiv({ cls: 'hd-toolbar' });
     const options = zh ? ['开心', '平静', '期待', '疲惫', '低落', '生气'] :
       ['Happy', 'Calm', 'Hopeful', 'Tired', 'Low', 'Angry'];
@@ -108,12 +121,13 @@ function registerDiary(plugin, zh) {
       };
       shortcuts.push(button(toolbar, icon, caption, () => input.click()));
     }
-    picker(true, t('照片和视频', 'Photos & video'), 'images');
+    picker(true, host ? t('原片与视频', 'Originals') : t('照片和视频', 'Photos & video'), 'images');
     picker(false, t('文件', 'Files'), 'folder-open');
     const mood = button(toolbar, 'smile', t('心情', 'Mood'), () => {
       moods.hidden = !moods.hidden;
       mood.setAttribute('aria-expanded', String(!moods.hidden));
     });
+    if (host) shortcuts.push(button(toolbar, 'history', t('回看', 'History'), host.review));
     for (const option of options) button(moods, null, option, () => {
       entry.mood = entry.mood === option ? '' : option;
       moods.hidden = true;
@@ -130,10 +144,24 @@ function registerDiary(plugin, zh) {
       weekday.textContent = value.toLocaleDateString(locale, { weekday: 'long' });
     }
     date.onchange = () => {
-      if (date.value && date.value.length === 10) entry.date = date.value;
+      if (date.value && date.value.length === 10) {
+        entry.customDate = customDate = true;
+        entry.date = date.value;
+      }
       renderDate();
       changed();
     };
+
+    function refreshClock() {
+      if (!host || started || !active()) return;
+      const now = newEntry(new Date());
+      entry.time = now.time;
+      if (!customDate && entry.date !== now.date) {
+        entry.date = now.date;
+        renderDate();
+      }
+    }
+    if (host) host.refreshClock = refreshClock;
 
     function renderGallery() {
       gallery.empty();
@@ -145,6 +173,9 @@ function registerDiary(plugin, zh) {
           tile.classList.add('hd-missing');
           tile.createSpan({ text: t('原件缺失', 'File missing') });
           tile.createSpan({ text: item.original.split('/').pop() });
+        } else if (host && (/\.(heic|heif|png|jpe?g)$/i.test(original.path) ||
+            (item.preview && file && /\.livp$/i.test(original.path)))) {
+          picture(app, tile, original, item.preview ? file : null, zh);
         } else if (file && /\.(png|jpe?g)$/i.test(file.path)) {
           const img = tile.createEl('img', { attr: { alt: file.name, loading: 'lazy' } });
           img.src = app.vault.getResourcePath(file);
@@ -152,6 +183,7 @@ function registerDiary(plugin, zh) {
           setIcon(tile.createSpan(), /\.(mov|mp4)$/i.test(item.original) ? 'film' : 'file-image');
           tile.createSpan({ text: item.original.split('/').pop() });
         }
+        if (original) tile.createDiv({ cls: 'hd-format', text: describe(original) });
         button(tile, 'x', t('从日记移除，保留附件', 'Remove from entry and keep file'), () => {
           if (saving || busy || pendingCopies.length) return;
           entry.media.splice(index, 1);
@@ -176,21 +208,25 @@ function registerDiary(plugin, zh) {
 
     function changed() {
       if (!active() || saving) return;
+      refreshClock();
       entry.text = text.value;
-      memory = hasContent(entry) ? entry : null;
+      started = hasContent(entry);
+      memory = started || (host && customDate) ? entry : null;
       let stored = false;
       try { stored = keepDraft(app, entry); }
       catch {
-        if (!memory) new Notice(t('未能清除本机草稿，重启后可能再次出现。', 'Could not clear the draft. It may reappear after restart.'));
+        if (!started) new Notice(t('未能清除本机草稿，重启后可能再次出现。', 'Could not clear the draft. It may reappear after restart.'));
       }
-      if (!busy) status.textContent = !memory ? name : stored ?
+      if (!busy) status.textContent = !started ? name : stored ?
         t('草稿已存到本机', 'Draft saved locally') : t('草稿仅本次有效', 'Draft in memory only');
       refresh();
     }
 
     async function addMedia(files, album, positions) {
       if (busy || saving || !active()) return;
+      refreshClock();
       busy = true;
+      choice.hidden = true;
       moods.hidden = true;
       mood.setAttribute('aria-expanded', 'false');
       refresh();
@@ -204,7 +240,11 @@ function registerDiary(plugin, zh) {
           const item = await importPhoto(app, entryPath(entry), file, album && !video,
             bytes => makePreview(doc, bytes), active, zh);
           if (!active()) return;
-          if (item.error === 'transcoded' && /\.(jpe?g|png)$/i.test(file.name)) pendingCopies.push({ file, at: entry.media.length });
+          if (host && item.error === 'transcoded') {
+            question.textContent = t('已跳过非 HEIC 图片。重选时请用「当前」格式。JPEG 或 PNG 原件请从「文件」导入。',
+              'Non-HEIC images skipped. Retry with Current, or use Files for JPEG or PNG originals.');
+            choice.hidden = false;
+          } else if (item.error === 'transcoded' && /\.(jpe?g|png)$/i.test(file.name)) pendingCopies.push({ file, at: entry.media.length });
           else if (item.error) warnings.add(item.error);
           if (item.noPreview) warnings.add('preview');
           if (item.original) {
@@ -257,6 +297,10 @@ function registerDiary(plugin, zh) {
       saving = false;
       try { if (!plugin.stopped) keepDraft(app, null); } catch { new Notice(t('已保存日记，但本机草稿未能清除。', 'Saved, but the local draft could not be cleared.')); }
       if (!active()) return;
+      if (host) {
+        host.saved(file, entry);
+        return;
+      }
       modal.close();
       try { await app.workspace.getLeaf('tab').openFile(file); }
       catch { new Notice(t('已保存到 ', 'Saved to ') + file.path); }
@@ -270,9 +314,11 @@ function registerDiary(plugin, zh) {
     renderDate();
     renderGallery();
     refresh();
-    modal.open();
+    if (!host) modal.open();
+    return true;
   }
 
+  const open = isPhone() ? registerPhone(plugin, zh, compose, button) : () => compose();
   plugin.addCommand({ id: 'write-diary', name, icon: 'notebook-pen', callback: open });
   plugin.addRibbonIcon('notebook-pen', name, open);
   plugin.register(() => current?.close());
