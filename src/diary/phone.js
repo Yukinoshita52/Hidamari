@@ -1,6 +1,5 @@
-const { ItemView, Notice, setIcon, Platform } = require('obsidian');
+const { Modal, Notice, Platform } = require('obsidian');
 
-const type = 'hidamari-journal';
 const setting = 'yuki-workbench:iphone-start';
 const isPhone = () => !!(Platform.isIosApp && Platform.isPhone);
 const enabled = app => isPhone() && app.loadLocalStorage?.(setting)?.enabled !== false;
@@ -20,7 +19,10 @@ function describe(file) {
 function picture(app, parent, original, preview, zh) {
   const photo = /\.(heic|heif|jpe?g|png)$/i.test(original.path);
   const source = photo ? original : preview;
-  if (!source) return;
+  if (!source) {
+    parent.createSpan({ text: zh ? '原件已保留，暂无预览' : 'Original saved without preview' });
+    return;
+  }
   const loading = parent.parentElement.querySelector('img') ? 'lazy' : 'eager';
   const image = parent.createEl('img', { attr: { alt: source.name, loading } });
   const previewLabel = () => parent.createSpan({ cls: 'hd-preview-label', text: zh ? '预览' : 'Preview' });
@@ -61,91 +63,129 @@ function picture(app, parent, original, preview, zh) {
 function registerPhone(plugin, zh, compose, button) {
   const { app } = plugin;
   const { workspace } = app;
+  const { renderFeed, styles, readStyle, key } = require('./feed');
+  const { newEntry, hasContent, loadDraft } = require('./entry');
   const t = (cn, en) => zh ? cn : en;
   const label = t('日记', 'Diary');
-  let previous, opening;
-  function remember(leaf) {
-    if (leaf && leaf.view.getViewType() === 'markdown' && leaf.getRoot() === workspace.rootSplit) previous = leaf;
-  }
-  async function activate(leaf) {
-    await workspace.revealLeaf(leaf);
-    if (!plugin.stopped) workspace.setActiveLeaf(leaf, { focus: true });
-  }
-  function notes() {
-    const others = [];
-    workspace.iterateRootLeaves(leaf => { if (leaf.view.getViewType() !== type) others.push(leaf); });
-    const leaf = others.includes(previous) ? previous :
-      others.find(l => l.view.getViewType() === 'markdown') || others.find(l => l.view.getViewType() === 'empty') || others[0];
-    if (leaf) return activate(leaf);
-    workspace.setActiveLeaf(workspace.getLeaf('tab'));
+  let current, refreshTimer, style = readStyle(app);
+  const shortcut = button(workspace.containerEl, 'notebook-pen', label, () => show());
+  shortcut.classList.add('hd-shortcut');
+
+  function refresh() {
+    const active = workspace.activeLeaf?.view.getViewType();
+    shortcut.hidden = !!current || !enabled(app) || !['markdown', 'empty', 'hidamari-journal'].includes(active);
   }
 
-  class DiaryHome extends ItemView {
-    getViewType() { return type; }
-    getDisplayText() { return label; }
-    getIcon() { return 'notebook-pen'; }
-
-    async onOpen() {
-      this.contentEl.classList.add('hidamari-diary', 'hd-home');
-      this.write();
+  class Journal extends Modal {
+    onOpen() {
+      this.setTitle(label);
+      this.modalEl.classList.add('hidamari-diary', 'hd-home', 'hd-shell');
+      this.containerEl.classList.add('hd-journal-layer');
+      this.contentEl.classList.add('hd-surface');
+      const doc = this.containerEl.ownerDocument;
+      const resize = () => {
+        const height = workspace.containerEl.clientHeight;
+        if (height) this.containerEl.style.setProperty('--hd-available', height + 'px');
+      };
+      resize();
+      const Observer = doc.defaultView.ResizeObserver;
+      if (Observer) {
+        this.observer = new Observer(resize);
+        this.observer.observe(workspace.containerEl);
+      }
+      this.switcher = button(this.modalEl, 'notebook-tabs', t('笔记', 'Notes'), () => this.close());
+      this.switcher.classList.add('hd-shortcut');
+      this.feed();
     }
 
     clear() {
       this.session?.onClose?.();
       this.session = null;
       this.contentEl.empty();
+      this.modalEl.dataset.skin = styles[style][0];
     }
 
-    async onClose() { this.clear(); }
-
-    write() {
+    onClose() {
+      this.observer?.disconnect();
       this.clear();
+      if (current === this) current = null;
+      refresh();
+    }
+
+    rememberPosition() {
+      const stream = this.contentEl.querySelector('.hd-stream');
+      if (!stream) return;
+      this.scroll = stream.scrollTop;
+      this.limit = Math.max(12, Math.ceil(stream.querySelectorAll('.hd-post').length / 12) * 12);
+    }
+
+    feed() {
+      this.rememberPosition();
+      this.clear();
+      this.modalEl.dataset.page = 'feed';
+      this.switcher.disabled = false;
+      const now = new Date();
+      let draft;
+      try { draft = loadDraft(app, now); } catch { draft = newEntry(now); }
+      const root = this.contentEl.createDiv({ cls: 'hd-editor' });
+      const { stream, loaded } = renderFeed({
+        app, root, zh, button, files: entries(app.vault), readEntry, date: draft.date,
+        draft: hasContent(draft), style, limit: this.limit,
+        switchStyle: () => {
+          style = (style + 1) % styles.length;
+          try { app.saveLocalStorage?.(key, styles[style][0]); }
+          catch { new Notice(t('本次风格只在当前会话生效。', 'Style changed for this session only.')); }
+          this.feed();
+        },
+        write: mode => this.write(mode),
+        review: file => this.review(file)
+      });
+      const position = this.scroll;
+      this.scroll = 0;
+      loaded.then(() => {
+        if (position && root.isConnected) stream.scrollTop = position;
+      }).catch(() => {
+        if (root.isConnected) new Notice(t('某些日记暂时无法显示。', 'Some entries could not be displayed.'));
+      });
+    }
+
+    write(mode) {
+      this.clear();
+      this.modalEl.dataset.page = 'write';
       const host = this.session = {
         contentEl: this.contentEl.createDiv({ cls: 'hd-editor' }),
-        notes,
-        review: () => this.review(),
+        feed: () => this.feed(),
         saved: (file, entry) => this.review(file, entry),
-        close: () => this.clear()
+        lock: locked => { this.switcher.disabled = locked; },
+        close: () => this.close()
       };
       if (!compose(host)) {
-        this.session = null;
-        button(host.contentEl, 'notebook-tabs', t('返回笔记', 'Notes'), notes);
-        button(host.contentEl, 'refresh-cw', t('重新打开', 'Try again'), () => this.write());
+        this.feed();
+        return;
       }
+      if (mode === 'photo') host.pick();
+      else if (mode === 'text') host.focus();
     }
 
     async review(file, entry) {
+      this.rememberPosition();
       this.clear();
+      this.modalEl.dataset.page = 'read';
       const root = this.contentEl.createDiv({ cls: 'hd-editor' });
       const header = root.createDiv({ cls: 'hd-header' });
-      button(header, 'chevron-left', file ? t('回看', 'Past entries') : t('笔记', 'Notes'),
-        file ? () => this.review() : notes);
-      button(header, 'notebook-pen', t('写日记', 'Write'), () => this.write());
+      button(header, 'chevron-left', label, () => this.feed());
+      button(header, 'notebook-pen', t('写日记', 'Write'), () => this.write('text'));
       const page = root.createDiv({ cls: 'hd-review' });
-      if (!file) {
-        const files = entries(app.vault);
-        page.createEl('h2', { text: t('回看', 'Past entries') });
-        if (!files.length) page.createEl('p', { text: t('保存的日记会出现在这里。', 'Saved entries will appear here.') });
-        let index = 0;
-        const more = () => {
-          for (const item of files.slice(index, index + 30)) {
-            const row = button(page, 'calendar-days', item.basename.replace(/ (\d\d)(\d\d)(\d\d)/, '  $1:$2:$3'), () => this.review(item));
-            row.classList.add('hd-row');
-            setIcon(row.createSpan(), 'chevron-right');
-          }
-          index += 30;
-          if (index < files.length) {
-            const load = button(page, 'chevron-down', t('更多', 'More'), () => { load.remove(); more(); });
-          }
-        };
-        more();
-        return;
-      }
       page.createEl('h2', { text: file.basename.slice(0, 10) });
       const edit = button(page, 'file-pen-line', t('在笔记中打开', 'Open note'), async () => {
-        const leaf = workspace.getLeavesOfType('markdown').find(l => l.view.file === file);
-        if (leaf) await activate(leaf);
-        else await workspace.getLeaf('tab').openFile(file);
+        this.close();
+        try {
+          const leaf = workspace.getLeavesOfType('markdown').find(l => l.view.file === file);
+          if (leaf) {
+            await workspace.revealLeaf(leaf);
+            workspace.setActiveLeaf(leaf, { focus: true });
+          } else await workspace.getLeaf('tab').openFile(file);
+        } catch { new Notice(t('未能打开这篇笔记。', 'Unable to open note.')); }
       });
       edit.classList.add('hd-open-note');
       try {
@@ -168,7 +208,13 @@ function registerPhone(plugin, zh, compose, button) {
             const video = figure.createEl('video', { attr: { controls: '', playsinline: '', preload: 'metadata' } });
             video.src = app.vault.getResourcePath(original);
           } else picture(app, figure, original, preview, zh);
-          figure.createEl('figcaption', { text: original.name + ' · ' + describe(original) });
+          const details = figure.createEl('figcaption', { text: original.name + ' · ' + describe(original) });
+          details.hidden = true;
+          const info = button(figure, 'info', t('文件信息', 'File details'), () => {
+            details.hidden = !details.hidden;
+            info.setAttribute('aria-expanded', String(!details.hidden));
+          }, true);
+          info.classList.add('hd-info');
         }
         page.createDiv({ cls: 'hd-prose', text: record.text });
       } catch {
@@ -179,55 +225,58 @@ function registerPhone(plugin, zh, compose, button) {
     }
   }
 
-  plugin.registerView(type, leaf => new DiaryHome(leaf));
-  async function show() {
-    if (plugin.stopped || opening) return;
-    remember(workspace.activeLeaf);
-    opening = true;
+  function show(write = false) {
+    if (plugin.stopped || current) return;
+    const modal = current = new Journal(app);
+    modal.shouldRestoreSelection = false;
+    refresh();
     try {
-      let leaf = workspace.getLeavesOfType(type)[0];
-      if (!leaf) {
-        leaf = workspace.getLeaf('tab');
-        await leaf.setViewState({ type, active: true });
-      }
-      if (!plugin.stopped) {
-        await activate(leaf);
-        if (!plugin.stopped && leaf.view instanceof DiaryHome) {
-          if (!leaf.view.session) leaf.view.write();
-          else leaf.view.session.refreshClock?.();
-        }
-      }
+      modal.open();
+      if (write && modal.switcher) modal.write('text');
     } catch {
+      current = null;
+      modal.close();
+      refresh();
       new Notice(t('未能打开日记页，请重试。', 'Could not open diary. Try again.'));
-    } finally { opening = false; }
+    }
   }
 
-  const shortcut = button(workspace.containerEl, 'notebook-pen', label, show);
-  shortcut.classList.add('hd-shortcut');
-  const refresh = () => {
-    const active = workspace.activeLeaf;
-    remember(active);
-    shortcut.hidden = !enabled(app) || !['markdown', 'empty'].includes(active?.view.getViewType());
-  };
+  function refreshFeed(file, oldPath) {
+    if (current?.modalEl.dataset.page !== 'feed') return;
+    if (file && !file.path.startsWith('日记/') && !oldPath?.startsWith?.('日记/')) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      if (!plugin.stopped && current?.modalEl.dataset.page === 'feed') current.feed();
+    }, 250);
+  }
+  plugin.registerEvent(app.metadataCache.on('resolved', () => {
+    if (current?.contentEl.querySelector('.hd-pending')) refreshFeed();
+  }));
+  plugin.registerEvent(app.metadataCache.on('changed', file => refreshFeed(file)));
+  plugin.registerEvent(app.metadataCache.on('deleted', file => refreshFeed(file)));
+  plugin.registerEvent(app.vault.on('rename', refreshFeed));
   refresh();
   plugin.registerEvent(workspace.on('active-leaf-change', refresh));
-  plugin.register(() => shortcut.remove());
+  plugin.registerEvent(workspace.on('layout-change', refresh));
+  plugin.register(() => {
+    clearTimeout(refreshTimer);
+    current?.close();
+    shortcut.remove();
+  });
   plugin.registerDomEvent(workspace.containerEl.ownerDocument, 'visibilitychange', () => {
-    const leaf = workspace.activeLeaf;
-    if (workspace.containerEl.ownerDocument.visibilityState === 'visible' && leaf?.view instanceof DiaryHome) {
-      leaf.view.session?.refreshClock?.();
-    }
+    if (workspace.containerEl.ownerDocument.visibilityState !== 'visible' || !current) return;
+    current.session?.refreshClock?.();
+    if (current.modalEl.dataset.page === 'feed') current.feed();
   });
   workspace.onLayoutReady(() => {
     if (!plugin.stopped && enabled(app)) show();
   });
   plugin.phonePreference = value => {
     app.saveLocalStorage(setting, { enabled: value });
+    if (!value) current?.close();
     refresh();
-    if (value) show();
-    else if (workspace.activeLeaf?.view.getViewType() === type) notes();
   };
-  return show;
+  return () => show(true);
 }
 
 async function readEntry(app, file) {

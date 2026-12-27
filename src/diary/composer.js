@@ -55,12 +55,11 @@ function registerDiary(plugin, zh) {
       modal.modalEl.classList.add('hidamari-diary');
       modal.setTitle(name);
     }
-    let busy = false, pendingCopies = [];
+    let busy = false;
     let started = hasContent(entry), customDate = !!entry.customDate || started;
     const active = () => current === modal && !plugin.stopped;
     const header = root.createDiv({ cls: 'hd-header' });
-    const back = host ? button(header, 'notebook-tabs', t('笔记', 'Notes'), host.notes) :
-      button(header, 'chevron-left', t('返回', 'Back'), () => modal.close(), true);
+    const back = button(header, 'chevron-left', t('返回', 'Back'), host ? host.feed : () => modal.close(), true);
     const status = header.createSpan({ cls: 'hd-status', attr: { 'aria-live': 'polite' } });
     const save = button(header, 'check', t('保存', 'Save'), finish);
     save.classList.add('hd-save');
@@ -73,7 +72,7 @@ function registerDiary(plugin, zh) {
     const month = calendar.createSpan();
     const weekday = calendar.createSpan();
     const date = dateLabel.createEl('input', { type: 'date', attr: { 'aria-label': t('记录日期', 'Entry date') } });
-    landscape(banner);
+    if (!host) landscape(banner);
     const gallery = page.createDiv({ cls: 'hd-gallery' });
     const text = page.createEl('textarea', { cls: 'hd-text', attr: {
       'aria-label': t('日记正文', 'Diary text'),
@@ -81,26 +80,30 @@ function registerDiary(plugin, zh) {
     } });
     text.value = entry.text;
     text.oninput = changed;
-    const choice = root.createDiv({ cls: 'hd-choice' });
-    choice.hidden = true;
-    const question = choice.createSpan();
-    button(choice, null, t('使用 JPEG', 'Use JPEG'), () => {
-      const files = pendingCopies;
-      pendingCopies = [];
-      choice.hidden = true;
-      addMedia(files.map(item => item.file), false, files);
-    });
-    button(choice, null, t('跳过', 'Skip'), () => {
-      pendingCopies = [];
-      choice.hidden = true;
-      refresh();
-    });
     const moods = root.createDiv({ cls: 'hd-moods' });
     moods.hidden = true;
-    root.createDiv({ cls: 'hd-hint', text: host ?
-      t('保留 HEIC 请在图库点「…」→ 选项 → 全尺寸、当前', 'Keep HEIC: Photos → … → Options → Full Size, Current') : t('选择后即存入附件，原件可能含位置。', 'Files are stored upon selection and may include location.') });
-    if (host) root.createDiv({ cls: 'hd-privacy', text: t('选中即存入附件，可能包含位置。', 'Files may contain location and are saved upon selection.') });
     const toolbar = root.createDiv({ cls: 'hd-toolbar' });
+    const toggle = host && button(header, 'plus', t('添加', 'Add'), () => {
+      if (!moods.hidden) return closeTools();
+      toolbar.hidden = !toolbar.hidden;
+      toggle.setAttribute('aria-expanded', String(!toolbar.hidden));
+      if (toolbar.hidden) closeTools();
+    }, true);
+    if (host) {
+      toggle.classList.add('hd-add');
+      toggle.setAttribute('aria-expanded', 'false');
+      header.insertBefore(toggle, save);
+      toolbar.hidden = true;
+      text.addEventListener('focus', closeTools);
+    }
+    function closeTools() {
+      moods.hidden = true;
+      mood.setAttribute('aria-expanded', 'false');
+      if (host) {
+        toolbar.hidden = true;
+        toggle.setAttribute('aria-expanded', 'false');
+      }
+    }
     const options = zh ? ['开心', '平静', '期待', '疲惫', '低落', '生气'] :
       ['Happy', 'Calm', 'Hopeful', 'Tired', 'Low', 'Angry'];
     const shortcuts = [];
@@ -112,21 +115,23 @@ function registerDiary(plugin, zh) {
       input.onchange = () => {
         const files = Array.from(input.files || []);
         input.value = '';
-        if (files.length) addMedia(files, album);
+        if (files.length) addMedia(files);
       };
-      shortcuts.push(button(toolbar, icon, caption, () => input.click()));
+      const pick = () => { closeTools(); input.click(); };
+      if (host && album) host.pick = pick;
+      shortcuts.push(button(toolbar, icon, caption, pick));
     }
     picker(true, t('照片和视频', 'Photos & video'), 'images');
     picker(false, t('文件', 'Files'), 'folder-open');
     const mood = button(toolbar, 'smile', t('心情', 'Mood'), () => {
       moods.hidden = !moods.hidden;
+      if (host) toolbar.hidden = !moods.hidden;
       mood.setAttribute('aria-expanded', String(!moods.hidden));
     });
-    if (host) shortcuts.push(button(toolbar, 'history', t('回看', 'History'), host.review));
+    if (host) mood.setAttribute('aria-expanded', 'false');
     for (const option of options) button(moods, null, option, () => {
       entry.mood = entry.mood === option ? '' : option;
-      moods.hidden = true;
-      mood.setAttribute('aria-expanded', 'false');
+      closeTools();
       changed();
     });
 
@@ -156,7 +161,10 @@ function registerDiary(plugin, zh) {
         renderDate();
       }
     }
-    if (host) host.refreshClock = refreshClock;
+    if (host) {
+      host.refreshClock = refreshClock;
+      host.focus = () => text.focus();
+    }
 
     function renderGallery() {
       gallery.empty();
@@ -178,9 +186,9 @@ function registerDiary(plugin, zh) {
           setIcon(tile.createSpan(), /\.(mov|mp4)$/i.test(item.original) ? 'film' : 'file-image');
           tile.createSpan({ text: item.original.split('/').pop() });
         }
-        if (original) tile.createDiv({ cls: 'hd-format', text: describe(original) });
+        if (!host && original) tile.createDiv({ cls: 'hd-format', text: describe(original) });
         button(tile, 'x', t('从日记移除，保留附件', 'Remove from entry and keep file'), () => {
-          if (saving || busy || pendingCopies.length) return;
+          if (saving || busy) return;
           entry.media.splice(index, 1);
           renderGallery();
           changed();
@@ -192,11 +200,15 @@ function registerDiary(plugin, zh) {
     }
 
     function refresh() {
-      save.disabled = busy || saving || !!pendingCopies.length || !hasContent(entry);
+      save.disabled = busy || saving || !hasContent(entry);
       date.disabled = busy || saving;
-      back.disabled = text.readOnly = mood.disabled = saving;
-      for (const el of shortcuts) el.disabled = busy || saving || !!pendingCopies.length;
-      for (const el of gallery.querySelectorAll('button')) el.disabled = busy || saving || !!pendingCopies.length;
+      text.readOnly = saving;
+      back.disabled = saving || (host && busy);
+      mood.disabled = saving;
+      if (toggle) toggle.disabled = saving || busy;
+      if (host) host.lock?.(saving || busy);
+      for (const el of shortcuts) el.disabled = busy || saving;
+      for (const el of gallery.querySelectorAll('button')) el.disabled = busy || saving;
       mood.lastElementChild.textContent = entry.mood || t('心情', 'Mood');
       for (const el of moods.children) el.setAttribute('aria-pressed', String(el.textContent === entry.mood));
     }
@@ -217,42 +229,30 @@ function registerDiary(plugin, zh) {
       refresh();
     }
 
-    async function addMedia(files, album, positions) {
+    async function addMedia(files) {
       if (busy || saving || !active()) return;
       refreshClock();
       busy = true;
-      choice.hidden = true;
-      moods.hidden = true;
-      mood.setAttribute('aria-expanded', 'false');
+      closeTools();
       refresh();
       const warnings = new Set();
-      let inserted = 0;
       for (const [i, file] of files.entries()) {
         if (!active()) return;
         status.textContent = t('正在导入 ', 'Importing ') + (i + 1) + ' / ' + files.length;
         try {
-          const video = /\.(mov|mp4)$/i.test(file.name);
-          const item = await importPhoto(app, entryPath(entry), file, album && !video,
+          const item = await importPhoto(app, entryPath(entry), file,
             bytes => makePreview(doc, bytes), active, zh);
           if (!active()) return;
-          if (item.error === 'jpeg') pendingCopies.push({ file, at: entry.media.length });
-          else if (item.error) warnings.add(item.error);
+          if (item.error) warnings.add(item.error);
           if (item.noPreview) warnings.add('preview');
           if (item.original) {
-            const at = positions ? positions[i].at + inserted : entry.media.length;
-            entry.media.splice(at, 0, { original: item.original, preview: item.preview });
-            inserted++;
+            entry.media.push({ original: item.original, preview: item.preview });
             changed();
           }
         } catch { warnings.add('write'); }
       }
       if (!active()) return;
       busy = false;
-      if (pendingCopies.length) {
-        question.textContent = zh ? '收到 ' + pendingCopies.length + ' 张 JPEG。若原片是 HEIC，请跳过并选「当前」重试。' :
-          'Received ' + pendingCopies.length + ' JPEGs. For HEIC originals, skip and retry with Current.';
-        choice.hidden = false;
-      }
       renderGallery();
       changed();
       gallery.scrollLeft = gallery.scrollWidth;
@@ -260,7 +260,7 @@ function registerDiary(plugin, zh) {
     }
 
     async function finish() {
-      if (busy || saving || pendingCopies.length || !active() || !hasContent(entry)) return;
+      if (busy || saving || !active() || !hasContent(entry)) return;
       const missing = entry.media.findIndex(item => !app.vault.getFileByPath(item.original));
       if (missing >= 0) {
         renderGallery();
@@ -269,8 +269,7 @@ function registerDiary(plugin, zh) {
         return;
       }
       saving = true;
-      moods.hidden = true;
-      mood.setAttribute('aria-expanded', 'false');
+      closeTools();
       refresh();
       status.textContent = t('正在保存…', 'Saving…');
       let file;
@@ -289,6 +288,7 @@ function registerDiary(plugin, zh) {
       try { if (!plugin.stopped) keepDraft(app, null); } catch { new Notice(t('已保存日记，但本机草稿未能清除。', 'Saved, but the local draft could not be cleared.')); }
       if (!active()) return;
       if (host) {
+        host.lock(false);
         host.saved(file, entry);
         return;
       }
@@ -299,7 +299,7 @@ function registerDiary(plugin, zh) {
 
     modal.onClose = () => {
       if (current === modal) current = null;
-      if (busy || pendingCopies.length) new Notice(t('导入已停止，已写入的附件会保留。', 'Import stopped. Written attachments are kept.'));
+      if (busy) new Notice(t('导入已停止，已写入的附件会保留。', 'Import stopped. Written attachments are kept.'));
     };
     status.textContent = hasContent(entry) ? t('已恢复草稿', 'Draft restored') : name;
     renderDate();
