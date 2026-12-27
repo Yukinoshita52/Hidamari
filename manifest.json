@@ -1,9 +1,9 @@
 {
   "id": "yuki-workbench",
   "name": "Hidamari",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "minAppVersion": "1.7.2",
-  "description": "Create checkboxes, format quotes and mixed Chinese-English text, drag Markdown blocks, navigate cursor history, space paragraphs, resize images, and import original photos.",
+  "description": "Write a diary with photos, video, and local drafts. Import originals, resize images, format text, move blocks, and return to past edits.",
   "author": "Yukinoshita52",
   "isDesktopOnly": false
 }

@@ -11,6 +11,8 @@ const { imageControls } = require('./editor/images');
 const { registerPhotos } = require('./editor/photo-picker');
 const { mobileScroll } = require('./editor/scroll');
 
+const { registerDiary } = require('./diary/composer');
+
 const options = [
   ['todo', '自动创建待办', '输入 [] 或 【】 后按空格，生成待办。', 'Create tasks', 'Press Space after [] or 【】 to create a task.'],
   ['quote', '快速输入引用', '在行首输入 > 或 》 后按空格，生成引用。', 'Start quotes', 'Press Space after > or 》 at the start of a line.'],
@@ -98,6 +100,7 @@ module.exports = class Hidamari extends Plugin {
     this.registerEditorExtension(this.extensions);
     this.setHistory = registerCursorHistory(this, this.preferences.history);
     registerPhotos(this, chinese());
+    registerDiary(this, chinese());
     this.addSettingTab(new EditorSettings(this));
   }
 

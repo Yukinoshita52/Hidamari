@@ -33,6 +33,7 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
     register(fn) { cleanup.push(fn); }
     registerEvent() {}
     registerEditorExtension(extension) { extensions.push(extension); }
+    addRibbonIcon(icon, name, open) { this.openDiary = open; }
     addCommand(command) { commands.push(command); }
   }
   const editorInfoField = StateField.define({ create: () => null, update: value => value });
@@ -46,7 +47,7 @@ test('编辑设置独立生效、持久化且不启动网络任务', async () =>
   });
   const plugin = new entry.exports();
   await plugin.onload();
-  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward', 'insert-original']);
+  assert.deepEqual(commands.map(c => c.id).sort(), ['cursor-back', 'cursor-forward', 'insert-original', 'write-diary']);
   assert.equal(typeof plugin.synchronize, 'undefined');
 
   for (const [extension, expected] of [['md', '- [ ] '], ['txt', '[] ']]) {

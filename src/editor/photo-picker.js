@@ -122,4 +122,4 @@ function registerPhotos(plugin, zh) {
   plugin.register(() => current?.close());
 }
 
-module.exports = { registerPhotos };
+module.exports = { registerPhotos, makePreview, errors };
