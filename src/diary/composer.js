@@ -84,22 +84,17 @@ function registerDiary(plugin, zh) {
     const choice = root.createDiv({ cls: 'hd-choice' });
     choice.hidden = true;
     const question = choice.createSpan();
-    if (host) {
-      button(choice, null, t('重选', 'Retry'), () => { choice.hidden = true; shortcuts[0].click(); });
-      button(choice, null, t('关闭', 'Close'), () => { choice.hidden = true; });
-    } else {
-      button(choice, null, t('使用', 'Use'), () => {
-        const files = pendingCopies;
-        pendingCopies = [];
-        choice.hidden = true;
-        addMedia(files.map(item => item.file), false, files);
-      });
-      button(choice, null, t('跳过', 'Skip'), () => {
-        pendingCopies = [];
-        choice.hidden = true;
-        refresh();
-      });
-    }
+    button(choice, null, t('使用 JPEG', 'Use JPEG'), () => {
+      const files = pendingCopies;
+      pendingCopies = [];
+      choice.hidden = true;
+      addMedia(files.map(item => item.file), false, files);
+    });
+    button(choice, null, t('跳过', 'Skip'), () => {
+      pendingCopies = [];
+      choice.hidden = true;
+      refresh();
+    });
     const moods = root.createDiv({ cls: 'hd-moods' });
     moods.hidden = true;
     root.createDiv({ cls: 'hd-hint', text: host ?
@@ -121,7 +116,7 @@ function registerDiary(plugin, zh) {
       };
       shortcuts.push(button(toolbar, icon, caption, () => input.click()));
     }
-    picker(true, host ? t('原片与视频', 'Originals') : t('照片和视频', 'Photos & video'), 'images');
+    picker(true, t('照片和视频', 'Photos & video'), 'images');
     picker(false, t('文件', 'Files'), 'folder-open');
     const mood = button(toolbar, 'smile', t('心情', 'Mood'), () => {
       moods.hidden = !moods.hidden;
@@ -240,11 +235,7 @@ function registerDiary(plugin, zh) {
           const item = await importPhoto(app, entryPath(entry), file, album && !video,
             bytes => makePreview(doc, bytes), active, zh);
           if (!active()) return;
-          if (host && item.error === 'transcoded') {
-            question.textContent = t('已跳过非 HEIC 图片。重选时请用「当前」格式。JPEG 或 PNG 原件请从「文件」导入。',
-              'Non-HEIC images skipped. Retry with Current, or use Files for JPEG or PNG originals.');
-            choice.hidden = false;
-          } else if (item.error === 'transcoded' && /\.(jpe?g|png)$/i.test(file.name)) pendingCopies.push({ file, at: entry.media.length });
+          if (item.error === 'jpeg') pendingCopies.push({ file, at: entry.media.length });
           else if (item.error) warnings.add(item.error);
           if (item.noPreview) warnings.add('preview');
           if (item.original) {
@@ -258,8 +249,8 @@ function registerDiary(plugin, zh) {
       if (!active()) return;
       busy = false;
       if (pendingCopies.length) {
-        question.textContent = zh ? '相册返回了 ' + pendingCopies.length + ' 张 JPEG 或 PNG，可能经过转换。仍要使用吗？' :
-          'Photos returned ' + pendingCopies.length + ' JPEG or PNG files. Use these possible conversions?';
+        question.textContent = zh ? '收到 ' + pendingCopies.length + ' 张 JPEG。若原片是 HEIC，请跳过并选「当前」重试。' :
+          'Received ' + pendingCopies.length + ' JPEGs. For HEIC originals, skip and retry with Current.';
         choice.hidden = false;
       }
       renderGallery();

@@ -15,9 +15,9 @@ function identify(name, data, album) {
   const bytes = new Uint8Array(data);
   const ext = name.split('.').pop().toLowerCase();
   if (heic(bytes)) return 'heic';
+  if (ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return 'png';
   if (album || !photoTypes.has(ext)) return null;
   if (/^jpe?g$/.test(ext) && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return ext;
-  if (ext === 'png' && ascii(bytes, 0, 8) === '\x89PNG\r\n\x1a\n') return ext;
   if (ext === 'livp' && ascii(bytes, 0, 4) === 'PK\x03\x04') return ext;
   if ((ext === 'mov' || ext === 'mp4') && ascii(bytes, 4, 4) === 'ftyp') return ext;
   return null;
@@ -66,7 +66,11 @@ async function importPhoto(app, source, file, album, preview, valid, zh) {
   if (!file.size || file.size > 128 * 1024 * 1024) return { error: 'size' };
   const data = await file.arrayBuffer();
   const type = identify(file.name, data, album);
-  if (!type) return { error: album ? 'transcoded' : 'format' };
+  if (!type) {
+    // 同一张照片可能是原生 JPEG，也可能是系统交付的兼容副本。
+    const jpeg = album && /^jpe?g$/.test(identify(file.name, data, false));
+    return { error: jpeg ? 'jpeg' : 'format' };
+  }
   const name = filename(file.name, type);
   if (!valid()) return { error: 'changed' };
   const original = await saveOriginal(app, source, name, data, valid);
